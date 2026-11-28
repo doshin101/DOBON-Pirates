@@ -13,14 +13,17 @@
 
 1. `docs/rules/minimum.md` … ルールの正(Claudeプロジェクトの原本の写し。**書き換えない**)
 2. `docs/mvp/spec.md` … MVPの仕様(画面・時間・CPU・テスト)
-3. `docs/mvp/wireframe.html` … 画面の配置
+3. `docs/mvp/screen-design/` … 画面の見た目(配置・色・形)。カイさんの画面構成の資料。**資料と仕様が違うところは、その中の `README.md` の表に従う**
 4. `docs/rules/glossary.md` … 用語。**画面の日本語とコードの名前は、ここに合わせる**
+
+- `docs/design/turn-flow.md`(ターン進行)と `docs/design/ui-effects.md`(演出)は、spec.md から参照される原本の写し(**書き換えない**)。MVPでは spec.md が優先
 
 食い違いや不明点を見つけたら、実装を止めて質問してください。
 
 ## 3. 今の段階
 
-- **MVP:ミニマムルールで、人間1人 vs CPU3人の1ゲーム**。進め方は `docs/mvp/tasks.md` のマイルストーン順
+- **MVP:ミニマムルールで、人間1人 vs CPU3人の1ゲーム**
+- いまは **② ミニマム改良版**:MVP を仕様 v0.3 に作り変えている。進め方は `docs/mvp/tasks-minimum-plus.md` のマイルストーン順(M5〜M9)。① ミニマム版(v0.1)のときの進め方は `docs/mvp/tasks.md`
 - 範囲外のもの(spec.md 2節)は作らない。良いアイデアを思いついたら、報告の最後に「あとでやる候補」として書くだけにする
 
 ## 4. 技術
@@ -52,7 +55,8 @@
 │   └── i18n/             … ja.json / en.json
 ├── docs/
 │   ├── rules/            … ルール(minimum.md、glossary.md)
-│   ├── mvp/              … MVPの仕様・ワイヤーフレーム・進め方
+│   ├── design/           … 原本の写し(ターン進行、演出)。書き換えない
+│   ├── mvp/              … MVPの仕様・画面構成の資料(screen-design/)・進め方
 │   ├── setup/            … スマホでの開発の手順
 │   ├── decisions/        … 判断の記録
 │   └── research/         … シミュレーションの結果など
@@ -65,11 +69,11 @@
 - 状態の変化は「今の状態 + 操作 → 新しい状態 + イベント」の形にする
 - CPUは、公開情報と自分の手札だけで考える(ズルをしない)
 - パラメータ(時間など)は1か所にまとめる
-- 名前は用語集の「コードでの名前」に合わせる(例:`topCard`、`armed`、`dobonWindow`、`foul`)
+- 名前は用語集の「コードでの名前」に合わせる(例:`topCard`、`aiming`、`dobonWindow`、`foul`)
 
 ## 7. テスト
 
-- ルールに関わる変更には、必ずテストを付ける(spec.md 9-2 の T-01〜T-23)
+- ルールに関わる変更には、必ずテストを付ける(spec.md 9-2 の T-01〜T-32)
 - プルリクエストを出す前に、`npm test` と `npm run build` が通ることを確認する。結果を報告に書く
 
 ## 8. Git の進め方
@@ -101,7 +105,7 @@
 
 ## 10. やらないこと
 
-- `docs/rules/minimum.md` を書き換えること
+- `docs/rules/minimum.md` と `docs/design/` の写しを書き換えること
 - 範囲外の機能を足すこと(spec.md 2節)
 - カイさんにPCでのコマンド操作をお願いすること
 - 秘密の情報(パスワード、APIキー)をリポジトリに書くこと

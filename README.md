@@ -3,11 +3,11 @@
 トランプゲーム「ドボン」を、スマホで遊べるWebゲームにするプロジェクトです。
 
 - **遊ぶ(最新版)**:https://dobon-game.pages.dev/(過去の段階の版は、[`docs/setup/release-stages.md`](docs/setup/release-stages.md))
-- いまの段階:**MVP(ミニマムルールで、CPU3人と1ゲーム)**
+- いまの段階:**② ミニマム改良版**(MVP を仕様 v0.3 と画面構成の資料に合わせて作り変え中。① ミニマム版は公開ずみ)
 - 作業ルール:[`CLAUDE.md`](CLAUDE.md)
 - ルール:[`docs/rules/minimum.md`](docs/rules/minimum.md)、用語:[`docs/rules/glossary.md`](docs/rules/glossary.md)
-- MVPの仕様:[`docs/mvp/spec.md`](docs/mvp/spec.md)、画面:[`docs/mvp/wireframe.html`](docs/mvp/wireframe.html)
-- 進め方:[`docs/mvp/tasks.md`](docs/mvp/tasks.md)
+- MVPの仕様:[`docs/mvp/spec.md`](docs/mvp/spec.md)、画面:[`docs/mvp/screen-design/`](docs/mvp/screen-design/)(画面構成の資料)
+- 進め方:[`docs/mvp/tasks-minimum-plus.md`](docs/mvp/tasks-minimum-plus.md)(② ミニマム改良版)、[`docs/mvp/tasks.md`](docs/mvp/tasks.md)(① ミニマム版)
 - スマホでの開発手順:[`docs/setup/smartphone-workflow.md`](docs/setup/smartphone-workflow.md)
 - ホーム画面に追加(アプリのように開く・オフラインで遊ぶ):[`docs/setup/install-on-phone.md`](docs/setup/install-on-phone.md)
 
