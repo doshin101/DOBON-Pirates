@@ -86,6 +86,9 @@
 | `stillArmed` | `stillAiming` |
 | `firstArm` | `firstAim` |
 | `isStartingTopCard` / `startingTopCard` | `isInitialCard` / `initialCard` |
+| `startWindow`(開始時の受付の段階) | `aimWindow`(張り受付時間) |
+| `endStartWindow`(開始時の受付を終える操作) | `endAimWindow` |
+| `TOAST_MS`(押せない理由の表示の長さ) | `REASON_TOAST_MS`(spec 8節) |
 | そのほか `arm` / `Arm` を含む名前(`armFailed`、`armedAtTurnStart` など) | `aim` / `Aim` に置き換える(`aimFailed`、`aimingAtTurnStart` など) |
 
 ## 使わない言葉(MVPの範囲外)

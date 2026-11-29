@@ -7,7 +7,7 @@
 - 作業ルール:[`CLAUDE.md`](CLAUDE.md)
 - ルール:[`docs/rules/minimum.md`](docs/rules/minimum.md)、用語:[`docs/rules/glossary.md`](docs/rules/glossary.md)
 - MVPの仕様:[`docs/mvp/spec.md`](docs/mvp/spec.md)、画面:[`docs/mvp/screen-design/`](docs/mvp/screen-design/)(画面構成の資料)
-- 進め方:[`docs/mvp/tasks-minimum-plus.md`](docs/mvp/tasks-minimum-plus.md)(② ミニマム改良版)、[`docs/mvp/tasks.md`](docs/mvp/tasks.md)(① ミニマム版)
+- 進め方:[`docs/mvp/tasks-minimum-ui.md`](docs/mvp/tasks-minimum-ui.md)(② ミニマム改良版)、[`docs/mvp/tasks.md`](docs/mvp/tasks.md)(① ミニマム版)
 - スマホでの開発手順:[`docs/setup/smartphone-workflow.md`](docs/setup/smartphone-workflow.md)
 - ホーム画面に追加(アプリのように開く・オフラインで遊ぶ):[`docs/setup/install-on-phone.md`](docs/setup/install-on-phone.md)
 

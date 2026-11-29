@@ -1,6 +1,6 @@
 # ドボン MVP の進め方(マイルストーンと指示文)
 
-> **これは ① ミニマム版(MVP v0.1)のときの進め方です。** いまの ② ミニマム改良版(MVP v0.3)の進め方は [`tasks-minimum-plus.md`](tasks-minimum-plus.md) にあります。下の M2・M3 で使っていた `wireframe.html` は、画面構成の資料(`screen-design/`)に置き換えて削除しました。
+> **これは ① ミニマム版(MVP v0.1)のときの進め方です。** いまの ② ミニマム改良版(MVP v0.3)の進め方は [`tasks-minimum-ui.md`](tasks-minimum-ui.md) にあります。下の M2・M3 で使っていた `wireframe.html` は、画面構成の資料(`screen-design/`)に置き換えて削除しました。
 
 > Claude Code に、1つずつ順番に頼みます。**1マイルストーン = 1回の依頼 = 1つのPR(プルリクエスト)** が目安です。
 > 各マイルストーンの「指示文」を、そのまま Claude アプリの Code タブに貼り付けてください。
@@ -149,7 +149,7 @@ CLAUDE.md と docs/mvp/spec.md を読んでから作業してください。
 - 試遊でパラメータを調整する(受付時間、猶予など)
 - 演出の作り込み(「ドボン!」の溜め、音、振動の代わりの光)
 - ~~PWA化(ホーム画面に追加できる)~~ → 済(`docs/decisions/0007-pwa.md`、手順は `docs/setup/install-on-phone.md`)
-- ~~張り中の手札を裏向きにする(E-03)~~ → ② ミニマム改良版で対応(`tasks-minimum-plus.md` の M8)
+- ~~張り中の手札を裏向きにする(E-03)~~ → ② ミニマム改良版で対応(`tasks-minimum-ui.md` の M8)
 - ベーシックルール(ポイント・精算)
 
 ## 依頼するときのコツ
