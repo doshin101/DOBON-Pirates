@@ -288,9 +288,11 @@ button { font: inherit; color: inherit; }
 .hand__slot--selected { z-index: 2; transform: translateY(-12px); }
 .hand__slot--selected .card { border: 3px solid var(--orange); }
 /* そもそも出せないカード:濃いグレー */
-.hand__slot--unplayable .card { border-color: #5c5c5c; background: #8a8a8a; color: #4a4a4a; }
+.hand__slot--unplayable .card { border-color: #5c5c5c; background: #8a8a8a; color: #2e2e2e; }
+.hand__slot--unplayable .card--red { color: #a01820; } /* マークの色(赤・黒)は分かるように残す */
 /* 他のカードを選んだため、いまは選べないカード:薄いグレー(選択を外せば選べる) */
-.hand__slot--blocked .card { border-color: #c4c4c4; background: #e3e3e3; color: #9a9a9a; }
+.hand__slot--blocked .card { border-color: #c4c4c4; background: #e3e3e3; color: #8a8a8a; }
+.hand__slot--blocked .card--red { color: #c8656b; }
 /* 15枚以上:縮まずにスクロールする */
 .hand__row:has(.hand__slot:nth-child(15)) .hand__slot { flex: 0 0 24px; }
 .hand__row:has(.hand__slot:nth-child(15)) .hand__slot:last-of-type { flex: 0 0 var(--card-w); }
