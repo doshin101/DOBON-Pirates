@@ -24,8 +24,14 @@ describe('デバッグ設定の読み取り', () => {
     expect(parseSettings('?speed=3').speed).toBe(1);
     expect(parseSpeed(null)).toBe(1);
   });
+  it('?timelimit=0 で制限時間をオフ。書いていなければオン', () => {
+    expect(parseSettings('?timelimit=0').timeLimit).toBe(false);
+    expect(parseSettings('?timelimit=off').timeLimit).toBe(false);
+    expect(parseSettings('?timelimit=1').timeLimit).toBe(true);
+    expect(parseSettings('').timeLimit).toBe(true);
+  });
   it('組み合わせられる', () => {
-    expect(parseSettings('?debug=1&seed=42&speed=4')).toEqual({ debug: true, seed: 42, speed: 4 });
+    expect(parseSettings('?debug=1&seed=42&speed=4')).toEqual({ debug: true, seed: 42, speed: 4, timeLimit: true });
   });
   it('parseSeed は空白を取り除く。空は null', () => {
     expect(parseSeed(' 77 ')).toBe(77);

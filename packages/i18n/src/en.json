@@ -11,7 +11,8 @@
       "seedPlaceholder": "e.g. 123",
       "speed": "Game speed",
       "debugMode": "Debug view (CPU hands, open log, seed on result)",
-      "speedValue": "×{speed}"
+      "speedValue": "×{speed}",
+      "timeLimit": "Time limit (your turn; off = no timeouts)"
     }
   },
   "players": {
@@ -36,13 +37,14 @@
     "backToHome": "Back to home",
     "deckCounter": "Cards left in the deck",
     "handCounter": "{name}'s hand count",
-    "gauge": "Aim window time left",
+    "gauge": "Time left",
     "comment": "Comments",
     "cardBack": "Face-down card",
     "topCard": "Top card",
     "stashedHand": "Face-down hand (hold to peek)",
     "peekingHand": "Peeking at your hand",
-    "aimedCards": "{name}'s face-down hand"
+    "aimedCards": "{name}'s face-down hand",
+    "debugTimeLimit": "Time limit"
   },
   "buttons": {
     "play": "Play",
@@ -70,10 +72,24 @@
     "ownCard": "Cannot Dobon your own card",
     "dobonClosed": "Outside the Dobon window"
   },
-  "toast": {
-    "aimed": "{name} aimed!",
-    "aimedYou": "Aimed",
-    "aimFailed": "Could not aim (total {total})"
+  "live": {
+    "initialCard": "The starting card is {card}",
+    "played": "{name} played {card}. Dobon window open!",
+    "playedYou": "You played {card}",
+    "drew": "{name} drew a card",
+    "drewYou": "You drew a card",
+    "passed": "{name} passed",
+    "passedYou": "You passed",
+    "aimed": "{name} aimed…",
+    "aimedYou": "You aimed!",
+    "aimLost": "{name}'s aim was lost",
+    "aimLostYou": "Your aim was lost",
+    "aimFailed": "Could not aim…",
+    "myTurn": "Your turn is next",
+    "stock": "{count} cards left in the deck",
+    "timedOutPlay": "Time's up: played {card} automatically",
+    "timedOutDraw": "Time's up: drew a card automatically",
+    "timedOutPass": "Time's up: passed automatically"
   },
   "log": {
     "title": "Log",

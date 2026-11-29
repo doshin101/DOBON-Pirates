@@ -25,13 +25,15 @@ function snapshot(overrides: Partial<GameState>, stage: Stage = 'action'): Snaps
     ...overrides,
   };
   return { state, view: getPlayerView(state, 0), stage, log: [],
-    toasts: [],
+    comment: null,
     telop: null,
     humanHandHidden: false,
     cpuPeeking: [false, false, false, false],
     dobonFading: false,
     countdown: null,
     aimGauge: null,
+    limitGauge: null,
+    timeLimit: true,
     seed: 1,
     speed: 1,
   };

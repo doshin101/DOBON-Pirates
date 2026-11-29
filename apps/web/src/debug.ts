@@ -1,4 +1,4 @@
-// デバッグ設定(spec 10節)。URLの ?debug=1 ?seed=123 ?speed=2 と、ホームの設定で決める。
+// デバッグ設定(spec 10節)。URLの ?debug=1 ?seed=123 ?speed=2 ?timelimit=0 と、ホームの設定で決める。
 
 export const SPEEDS = [1, 2, 4] as const;
 export type Speed = (typeof SPEEDS)[number];
@@ -10,9 +10,11 @@ export interface Settings {
   readonly seed: number | null;
   /** 進行の速さ。すべての時間をこの倍率で割る */
   readonly speed: Speed;
+  /** 自分のターンの制限時間と、時間切れの自動の操作。オフにすると、ゆっくり確かめられる */
+  readonly timeLimit: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { debug: false, seed: null, speed: 1 };
+export const DEFAULT_SETTINGS: Settings = { debug: false, seed: null, speed: 1, timeLimit: true };
 
 const MAX_SEED = 0x7fffffff;
 
@@ -30,6 +32,11 @@ export function parseSpeed(text: string | null | undefined): Speed {
   return (SPEEDS as readonly number[]).includes(value) ? (value as Speed) : 1;
 }
 
+/** 制限時間のオン/オフ(?timelimit=0 でオフ)。書いていなければオン */
+export function parseTimeLimit(text: string | null | undefined): boolean {
+  return !(text === '0' || text === 'off' || text === 'false');
+}
+
 /** URL の「?」以降の文字から、設定を読む */
 export function parseSettings(search: string): Settings {
   const params = new URLSearchParams(search);
@@ -38,6 +45,7 @@ export function parseSettings(search: string): Settings {
     debug: debug !== null && debug !== '0' && debug !== 'false',
     seed: parseSeed(params.get('seed')),
     speed: parseSpeed(params.get('speed')),
+    timeLimit: parseTimeLimit(params.get('timelimit')),
   };
 }
 
