@@ -40,6 +40,14 @@ export function HomeScreen({ settings, onChange, onPlay, onRules }: Props) {
         <label className="debug-settings__row debug-settings__row--check">
           <input
             type="checkbox"
+            checked={settings.timeLimit}
+            onChange={(e) => onChange({ ...settings, timeLimit: e.target.checked })}
+          />
+          <span>{m.home.debug.timeLimit}</span>
+        </label>
+        <label className="debug-settings__row debug-settings__row--check">
+          <input
+            type="checkbox"
             checked={settings.debug}
             onChange={(e) => onChange({ ...settings, debug: e.target.checked })}
           />

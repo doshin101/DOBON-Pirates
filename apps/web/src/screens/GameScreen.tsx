@@ -14,12 +14,11 @@ import { ReasonToast } from '../components/ReasonToast';
 import { ResultFlash } from '../components/ResultFlash';
 import { SettingsMenu, type SettingsItem } from '../components/SettingsMenu';
 import { Telop } from '../components/Telop';
-import { Toasts } from '../components/Toasts';
 import { getHumanControls, type ButtonState, type UiReason } from '../game/controls';
 import { HUMAN } from '../game/GameRunner';
 import { sortHand } from '../game/sortHand';
 import { useGame } from '../game/useGame';
-import { playerName, reasonText, type ButtonKind } from '../ui/text';
+import { commentText, playerName, reasonText, type ButtonKind } from '../ui/text';
 import { ResultScreen } from './ResultScreen';
 
 interface Props {
@@ -37,7 +36,7 @@ const OPPONENTS: readonly PlayerId[] = [1, 2, 3];
 
 export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
   const m = getMessages();
-  const { runner, snapshot } = useGame(seed, settings.speed);
+  const { runner, snapshot } = useGame(seed, settings.speed, settings.timeLimit);
   const [selected, setSelected] = useState<Card | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   // 押せない理由。非活性のボタンをタップしたときだけ出す(spec 4-3、E-18)
@@ -68,6 +67,10 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
   const controls = getHumanControls(snapshot, hand, selected);
   const holding = selected && hand.some((c) => sameCard(c, selected)) && controls.canAct ? selected : null;
   const myTurn = state.currentPlayer === HUMAN;
+  // 時間切れの強制プレイで、選んでいるカードを優先するため、進行役に伝える(turn-flow 5節)
+  useEffect(() => {
+    runner.setHumanSelection(holding);
+  }, [runner, holding]);
   const finished = state.phase === 'finished';
   // 張っていて、手札を場の近くに伏せているとき。確認中は、手元に戻して表向きで見せる(合計も出す。spec 5-5)
   const handHidden = snapshot.humanHandHidden;
@@ -113,6 +116,9 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
   const turnOf = (player: PlayerId) => !finished && !beforeFirstTurn && state.currentPlayer === player;
   // 場札をプレイした人は、受付中だけ見せる(M-8)。受付が終わったら、誰が出したかも初期札かどうかも出さない
   const playedBy = view.dobonWindowOpen ? view.topCardPlayedBy : null;
+
+  // 上辺のゲージ:張り受付時間、または自分のターンの制限時間(E-12)
+  const gauge = snapshot.aimGauge ?? snapshot.limitGauge;
 
   // 左ボタンは、ターンの開始時は「ドロー」、ドローしたら「パス」(E-14)
   const leftIsPass = myTurn && state.phase === 'afterDraw';
@@ -189,7 +195,6 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
           </div>
         </div>
 
-        <Toasts toasts={snapshot.toasts} />
         <ReasonToast text={reason?.text ?? null} />
 
         <div className="buttons">
@@ -211,9 +216,9 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
       </section>
 
       <section className={`me${turnOf(HUMAN) ? ' me--turn' : ''}`}>
-        {snapshot.aimGauge !== null && (
-          <div className="gauge" role="progressbar" aria-label={m.game.gauge} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(snapshot.aimGauge * 100)}>
-            <div className="gauge__fill" style={{ width: `${snapshot.aimGauge * 100}%` }} />
+        {gauge !== null && (
+          <div className="gauge" role="progressbar" aria-label={m.game.gauge} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(gauge * 100)}>
+            <div className="gauge__fill" style={{ width: `${gauge * 100}%` }} />
           </div>
         )}
         <Avatar player={HUMAN} hidden={playedBy === HUMAN} />
@@ -223,14 +228,23 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
             {state.startingPlayer === HUMAN && <span className="tag">{m.game.dealer}</span>}
             {state.aiming[HUMAN] && <span className="badge">{m.game.aimingBadge}</span>}
           </div>
-          {/* コメント欄:この段階では空(実況は M9) */}
-          <div className="comment" aria-label={m.game.comment} />
+          {/* コメント欄:自分目線の実況。最新の1行(spec 10節) */}
+          <div className="comment" aria-label={m.game.comment} aria-live="polite">
+            {snapshot.comment ? commentText(m, snapshot.comment) : ''}
+          </div>
         </div>
       </section>
 
       {settings.debug && (
         <>
-          <DebugPanel state={state} seed={seed} speed={snapshot.speed as Speed} onSpeed={(speed) => runner.setSpeed(speed)} />
+          <DebugPanel
+            state={state}
+            seed={seed}
+            speed={snapshot.speed as Speed}
+            onSpeed={(speed) => runner.setSpeed(speed)}
+            timeLimit={snapshot.timeLimit}
+            onTimeLimit={(on) => runner.setTimeLimit(on)}
+          />
           <LogPanel log={snapshot.log} state={state} defaultOpen />
         </>
       )}

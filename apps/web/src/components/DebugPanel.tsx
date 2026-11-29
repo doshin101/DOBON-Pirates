@@ -11,10 +11,12 @@ interface Props {
   seed: number;
   speed: Speed;
   onSpeed: (speed: Speed) => void;
+  timeLimit: boolean;
+  onTimeLimit: (on: boolean) => void;
 }
 
-/** デバッグ表示:シード、速さの切り替え、CPUの手札の表(開発の確認用。CPUの手札が見えてしまう) */
-export function DebugPanel({ state, seed, speed, onSpeed }: Props) {
+/** デバッグ表示:シード、速さ・制限時間の切り替え、CPUの手札の表(開発の確認用。CPUの手札が見えてしまう) */
+export function DebugPanel({ state, seed, speed, onSpeed, timeLimit, onTimeLimit }: Props) {
   const m = getMessages();
   return (
     <div className="debug">
@@ -23,6 +25,9 @@ export function DebugPanel({ state, seed, speed, onSpeed }: Props) {
         <span>
           {m.game.debugSpeed} <SpeedButtons value={speed} onChange={onSpeed} />
         </span>
+        <label>
+          <input type="checkbox" checked={timeLimit} onChange={(e) => onTimeLimit(e.target.checked)} /> {m.game.debugTimeLimit}
+        </label>
       </div>
       <table className="debug__table" aria-label={m.game.debugCpuHands}>
         <tbody>

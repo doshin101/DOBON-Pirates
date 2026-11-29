@@ -36,7 +36,7 @@ export const browserScheduler: Scheduler = {
  * - aimWindow:張り受付時間(カウントダウン。初張りができる。初期札はまだない)
  * - initialCard:初期札をめくった直後(INITIAL_CARD_PAUSE_MS。操作はできない。初張りも終わり)
  * - turnStart:①「○○の番」の表示中(操作はできない)
- * - action:②③ 操作待機・操作中(人間は時間無制限。CPUは少し待って操作する)
+ * - action:②③ 操作待機・操作中(人間は制限時間つき(ACTION_LIMIT_MS / AFTER_DRAW_LIMIT_MS。オフにもできる)。CPUは少し待って操作する)
  * - accept:④ 操作完了の直後(プレイなら ACCEPT_MIN_MS、パスなら PASS_PAUSE_MS)
  * - grace:ドボンの宣言があって、判定を待っている(猶予)。ターンは止まる
  * - flash:「ドボン!」「チョンボ!」の表示中
@@ -57,13 +57,33 @@ export interface LogEntry {
   readonly event: GameEvent;
 }
 
-/** 画面に少しだけ出す知らせ(「○○が張った!」「張れませんでした」)。継続・解除・パスはテロップ(Telop)で出す */
-export interface Toast {
+/**
+ * 実況の種類(spec 10節「実況」、ui-effects E-17)。文字は画面側(言語ファイル)で作る。
+ * 触れてよいのは公開情報(M-8)だけ。自分の手札の中身や合計、判定前のドボンの宣言には触れない
+ */
+export type CommentKind =
+  | 'initialCard' // 初期札をめくった
+  | 'played' // カードをプレイした(他の人のときは「ドボン受付中!」つき)
+  | 'drew' // ドローした(引いたカードは言わない)
+  | 'passed'
+  | 'aimed' // 張った
+  | 'aimLost' // 張りが外れた
+  | 'aimFailed' // 仮押しが失敗した(自分だけ。合計には触れない)
+  | 'myTurn' // 自分の番になった
+  | 'stock' // 山札の残り枚数
+  | 'timedOutPlay' // 時間切れで、自動でカードを出した(自分)
+  | 'timedOutDraw'
+  | 'timedOutPass';
+
+/** コメント欄に出す、最新の1行。新しい行が来たら入れ替える */
+export interface Comment {
   readonly id: number;
-  readonly kind: 'aimed' | 'aimFailed';
+  readonly kind: CommentKind;
+  /** 誰のことか(myTurn と stock では使わない) */
   readonly player: PlayerId;
-  /** 張れなかったときの合計 */
-  readonly total?: number;
+  readonly card?: Card;
+  /** stock:山札の残り枚数 */
+  readonly count?: number;
 }
 
 /** テロップの種類(spec 5-3)。プレイヤー名は出さない */
@@ -84,7 +104,8 @@ export interface Snapshot {
   readonly view: PlayerView;
   readonly stage: Stage;
   readonly log: readonly LogEntry[];
-  readonly toasts: readonly Toast[];
+  /** コメント欄の実況(最新の1行。まだなければ null) */
+  readonly comment: Comment | null;
   /** いま出ているテロップ(なければ null)。重なりそうなときは、順番に出す(Pass → Still Aiming) */
   readonly telop: Telop | null;
   /**
@@ -101,6 +122,10 @@ export interface Snapshot {
   readonly countdown: number | null;
   /** 張り受付時間のゲージ(残り ÷ AIM_WINDOW_MS。0〜1)。受付中でなければ null */
   readonly aimGauge: number | null;
+  /** 自分のターンの制限時間のゲージ(残り ÷ そのときの制限時間。0〜1)。制限時間がなければ(CPUのターン、オフのとき)null。猶予の間は止まって見える */
+  readonly limitGauge: number | null;
+  /** 制限時間がオンか(デバッグ。spec 10節) */
+  readonly timeLimit: boolean;
   readonly seed: number;
   readonly speed: number;
 }
@@ -109,6 +134,8 @@ export interface RunnerOptions {
   readonly seed: number;
   /** 進行の速さ。2 なら、すべての時間を半分にする */
   readonly speed?: number;
+  /** 自分のターンの制限時間と時間切れの自動の操作(デバッグでオフにできる)。省くとオン */
+  readonly timeLimit?: boolean;
   readonly params?: Params;
   readonly scheduler?: Scheduler;
 }
@@ -116,11 +143,20 @@ export interface RunnerOptions {
 /** 人間の席 */
 export const HUMAN: PlayerId = 0;
 
-/** タイマーのグループ。flow=ゲームの進行、cpu=CPUの張り・ドボン、toast=知らせの表示 */
+/** タイマーのグループ。flow=ゲームの進行、cpu=CPUの張り・ドボン、toast=短い表示(テロップ・確認の動きなど) */
 type Group = 'flow' | 'cpu' | 'toast';
 
 const TICK_MS = 100;
-const MAX_TOASTS = 3;
+
+/** 山札の残りを実況で知らせる枚数(ちょうどこの枚数になったとき) */
+const STOCK_CALLOUTS: readonly number[] = [10, 5, 3, 2, 1];
+
+/** 自分のターンの制限時間(spec 4-2)。ゲームの時間(ミリ秒)で数える。deadline が null の間は止まっていて、残りは remainingMs */
+interface TimeLimit {
+  readonly totalMs: number;
+  remainingMs: number;
+  deadline: number | null;
+}
 
 /**
  * ゲームの進行役。core に「操作」を渡して新しい状態を受け取り、時間(タイマー)を管理する。
@@ -141,7 +177,13 @@ export class GameRunner {
   private state: GameState;
   private stage: Stage = 'aimWindow';
   private log: LogEntry[] = [];
-  private toasts: Toast[] = [];
+  private comment: Comment | null = null;
+  /** 実況を出さない間 true(CPUがプレイの直後に張るとき、「ドボン受付中!」の実況を消さないため) */
+  private quietAim = false;
+  private timeLimitEnabled: boolean;
+  private limit: TimeLimit | null = null;
+  /** 人間がいま選んでいるカード(時間切れの強制プレイで、選択中のカードを優先するため。turn-flow 5節) */
+  private humanSelected: Card | null = null;
   private telop: Telop | null = null;
   /** 次のテロップを出せるようになる時刻(scheduler.now() の値)。順番に出すために使う */
   private telopFreeAt = 0;
@@ -168,6 +210,7 @@ export class GameRunner {
   constructor(options: RunnerOptions) {
     this.seed = options.seed;
     this.speed = options.speed ?? 1;
+    this.timeLimitEnabled = options.timeLimit ?? true;
     this.params = options.params ?? DEFAULT_PARAMS;
     this.scheduler = options.scheduler ?? browserScheduler;
     this.rng = createRng(options.seed);
@@ -200,14 +243,31 @@ export class GameRunner {
 
   /** 止める(タイマーを全部消す) */
   stop(): void {
+    this.freezeLimit();
     this.running = false;
     this.clearAll();
   }
 
   setSpeed(speed: number): void {
+    this.freezeLimit(); // 残り時間は、変える前の速さで数えておく
     this.speed = speed;
     this.emit();
     if (this.running) this.resume();
+  }
+
+  /** 制限時間のオン/オフ(デバッグ。spec 10節)。オンにしたときは、いまの場面の制限時間を最初から数える */
+  setTimeLimit(enabled: boolean): void {
+    if (enabled === this.timeLimitEnabled) return;
+    this.timeLimitEnabled = enabled;
+    this.limit = null;
+    if (enabled && this.stage === 'action' && this.state.currentPlayer === HUMAN) this.startLimit();
+    this.emit();
+    if (this.running) this.resume();
+  }
+
+  /** 人間がいま選んでいるカード(なければ null)を伝える。時間切れの強制プレイで使う */
+  setHumanSelection(card: Card | null): void {
+    this.humanSelected = card;
   }
 
   /** 人間の操作。受け付けたら true */
@@ -248,7 +308,7 @@ export class GameRunner {
     if (!this.running || this.stage !== 'action' || this.state.currentPlayer !== HUMAN) return false;
     const events = this.apply(action);
     if (events === null) return false;
-    this.afterAction(action, events);
+    this.afterAction(events);
     return true;
   }
 
@@ -264,13 +324,36 @@ export class GameRunner {
     return result.events;
   }
 
-  /** 起きたことに応じた、画面側の動き(知らせ、猶予、終了) */
+  /** 起きたことに応じた、画面側の動き(実況、猶予、終了) */
   private handleEvents(events: readonly GameEvent[]): void {
     let declared = false;
     for (const event of events) {
       switch (event.type) {
+        case 'initialCardRevealed':
+          this.say({ kind: 'initialCard', player: HUMAN, card: event.card });
+          break;
+        case 'timedOut':
+          // 時間切れの自動の操作(実況で伝える。ui-effects E-12)。カードを出したときは、そのカードを実況に入れる
+          if (event.kind === 'autoDraw') this.say({ kind: 'timedOutDraw', player: event.player });
+          else if (event.kind === 'autoPass') this.say({ kind: 'timedOutPass', player: event.player });
+          break;
+        case 'played': {
+          const timedOut = events.some((e) => e.type === 'timedOut' && e.kind === 'forcedPlay');
+          this.say({ kind: timedOut ? 'timedOutPlay' : 'played', player: event.player, card: event.card });
+          break;
+        }
+        case 'drew':
+          // 引いたカードは言わない(他の人には見えない)。山札の残りが少なくなったら知らせる
+          if (!events.some((e) => e.type === 'timedOut')) this.say({ kind: 'drew', player: event.player });
+          if (STOCK_CALLOUTS.includes(this.state.stock.length)) {
+            this.say({ kind: 'stock', player: HUMAN, count: this.state.stock.length });
+          }
+          break;
+        case 'passed':
+          if (!events.some((e) => e.type === 'timedOut')) this.say({ kind: 'passed', player: event.player });
+          break;
         case 'aimed':
-          this.addToast({ kind: 'aimed', player: event.player }, this.params.REASON_TOAST_MS);
+          if (!this.quietAim) this.say({ kind: 'aimed', player: event.player });
           if (event.player === HUMAN) {
             // 張りが確定したら、手札を伏せて、ドボンボタンをオレンジから非活性へ(spec 5-5、6-2)
             this.humanHandUp = false;
@@ -279,13 +362,14 @@ export class GameRunner {
           if (event.source === 'first' && this.stage === 'aimWindow') this.extendAimWindow();
           break;
         case 'aimFailed':
-          this.addToast(
-            { kind: 'aimFailed', player: event.player, total: event.handTotal },
-            this.params.REASON_TOAST_MS,
-          );
+          // 自分の仮押しだけ。ほかの人の失敗は、合計が14以上と分かってしまうので言わない。自分の合計にも触れない
+          if (event.player === HUMAN) this.say({ kind: 'aimFailed', player: HUMAN });
+          break;
+        case 'aimLost':
+          this.say({ kind: 'aimLost', player: event.player });
           break;
         case 'dobonDeclared':
-          declared = true;
+          declared = true; // 判定までは、誰が宣言したかを実況で言わない
           break;
         default:
           break;
@@ -300,22 +384,29 @@ export class GameRunner {
   }
 
   /** プレイ・ドロー・パスのあとの進め方 */
-  private afterAction(action: Action, events: readonly GameEvent[]): void {
+  private afterAction(events: readonly GameEvent[]): void {
+    this.limit = null; // 操作したので、いまの制限時間は終わり(ドローのときは、下で③の分を数え直す)
     if (this.state.phase === 'finished') return; // 終了の処理は handleEvents で済んでいる
     const mover = this.state.currentPlayer;
+    const played = events.some((e) => e.type === 'played');
     if (this.state.phase === 'accept') {
       this.stage = 'accept';
       this.announceCompletion(mover, events);
-      this.acceptMs = action.type === 'play' ? this.params.ACCEPT_MIN_MS : this.params.PASS_PAUSE_MS;
+      this.acceptMs = played ? this.params.ACCEPT_MIN_MS : this.params.PASS_PAUSE_MS;
       // CPUは、操作完了の直後(④の始め)に、張れるなら必ず張る(spec 7節)
       if (mover !== HUMAN) {
         const decision = decide(getPlayerView(this.state, mover), this.rng);
         const aim = toAction(decision, mover);
-        if (aim?.type === 'aim') this.apply(aim);
+        if (aim?.type === 'aim') {
+          this.quietAim = true; // 「ドボン受付中!」の実況を、張った実況で消さない(張りはバッジで分かる)
+          this.apply(aim);
+          this.quietAim = false;
+        }
       }
-      if (action.type === 'play') this.scheduleCpuDobons(mover);
+      if (played) this.scheduleCpuDobons(mover);
     } else {
       this.stage = 'action'; // ドローのあと(③)
+      if (mover === HUMAN) this.startLimit();
     }
     this.emit();
     this.resume();
@@ -342,6 +433,8 @@ export class GameRunner {
       case 'turnStart':
         this.later('flow', this.params.TURN_START_MS, () => {
           this.stage = 'action';
+          // 人間の②の時間は、操作ボタンが押せるようになってから数える(spec 4-2)
+          if (this.state.currentPlayer === HUMAN) this.startLimit();
           this.emit();
           this.resume();
         });
@@ -349,6 +442,10 @@ export class GameRunner {
       case 'action':
         if (this.state.currentPlayer !== HUMAN) {
           this.later('flow', this.pick(this.params.CPU_THINK_MS), () => this.cpuAct());
+        } else if (this.limit) {
+          this.thawLimit();
+          this.later('flow', this.limitRemainingMs(), () => this.onTimeout());
+          this.later('flow', TICK_MS * this.speed, () => this.limitTick());
         }
         break;
       case 'accept':
@@ -373,6 +470,7 @@ export class GameRunner {
   private endTurn(): void {
     const ended = this.state.currentPlayer;
     if (this.apply({ type: 'endTurn' }) === null) return;
+    this.limit = null;
     // 自分のターンが終わったら、(継続でも解除でも)次のターンでは、張っていれば伏せたまま
     if (ended === HUMAN) this.humanHandUp = false;
     this.beginTurnStart();
@@ -388,7 +486,54 @@ export class GameRunner {
     if (!action || events === null) {
       throw new Error(`CPU ${player} action rejected: ${JSON.stringify(action)}`);
     }
-    this.afterAction(action, events);
+    this.afterAction(events);
+  }
+
+  // ---- 自分のターンの制限時間(spec 4-2、turn-flow 5・7節) ----
+
+  /** いまの場面(②か③)の制限時間を、最初から数え始める。オフのときは何もしない。実際に動き出すのは resume() */
+  private startLimit(): void {
+    if (!this.timeLimitEnabled) return;
+    const totalMs =
+      this.state.phase === 'afterDraw' ? this.params.AFTER_DRAW_LIMIT_MS : this.params.ACTION_LIMIT_MS;
+    this.limit = { totalMs, remainingMs: totalMs, deadline: null };
+  }
+
+  /** 残りのゲームの時間(ミリ秒) */
+  private limitRemainingMs(): number {
+    const limit = this.limit;
+    if (!limit) return 0;
+    if (limit.deadline === null) return limit.remainingMs;
+    return Math.max(0, (limit.deadline - this.scheduler.now()) * this.speed);
+  }
+
+  /** 時間を止める(猶予の間、画面を止めるとき、速さを変えるとき) */
+  private freezeLimit(): void {
+    const limit = this.limit;
+    if (!limit || limit.deadline === null) return;
+    limit.remainingMs = this.limitRemainingMs();
+    limit.deadline = null;
+  }
+
+  /** 止めていた時間を、残りから再開する */
+  private thawLimit(): void {
+    const limit = this.limit;
+    if (!limit || limit.deadline !== null) return;
+    limit.deadline = this.scheduler.now() + limit.remainingMs / this.speed;
+  }
+
+  /** 時間切れ:選んでいるカードがあればそれを、なければ turn-flow 5節の選び方で、自動の操作を行う */
+  private onTimeout(): void {
+    if (this.stage !== 'action' || this.state.currentPlayer !== HUMAN || !this.limit) return;
+    const events = this.apply({ type: 'timeout', player: HUMAN, selected: this.humanSelected });
+    if (events === null) return;
+    this.afterAction(events);
+  }
+
+  private limitTick(): void {
+    if (this.stage !== 'action' || !this.limit) return;
+    this.emit(); // ゲージを細かく動かすため、毎回知らせる
+    this.later('flow', TICK_MS * this.speed, () => this.limitTick());
   }
 
   // ---- 開始時の受付 ----
@@ -459,7 +604,10 @@ export class GameRunner {
   private beginTurnStart(): void {
     this.stage = 'turnStart';
     const current = this.state.currentPlayer;
-    if (current === HUMAN) this.humanHandUp = true;
+    if (current === HUMAN) {
+      this.humanHandUp = true;
+      this.say({ kind: 'myTurn', player: HUMAN });
+    }
     this.cpuPeeking[current] = false; // 自分のターンには確認しない(手札は手元に戻っている。spec 7節)
     for (const player of PLAYER_IDS) {
       if (player === HUMAN || player === current) continue;
@@ -541,12 +689,14 @@ export class GameRunner {
   /** 宣言があった。猶予の間は、ターンを止める。猶予の間の宣言も同じ判定に含まれる */
   private startGrace(): void {
     this.stage = 'grace';
+    this.freezeLimit(); // 猶予の間は、②③の制限時間を止める(spec 6-3。判定のあと、残りから再開)
     this.clear('flow');
     if (this.running) this.resume();
   }
 
   /** ゲームが終わった。ドボン・チョンボなら「ドボン!」の表示のあと結果へ。引き分けはすぐ結果へ */
   private onFinished(): void {
+    this.limit = null;
     this.clear('flow');
     this.clear('cpu');
     this.stage = this.state.result?.type === 'noContest' ? 'ended' : 'flash';
@@ -574,13 +724,9 @@ export class GameRunner {
     this.clear('toast');
   }
 
-  private addToast(toast: Omit<Toast, 'id'>, ms: number): void {
-    const entry: Toast = { ...toast, id: this.nextId++ };
-    this.toasts = [...this.toasts, entry].slice(-MAX_TOASTS);
-    this.later('toast', ms, () => {
-      this.toasts = this.toasts.filter((t) => t.id !== entry.id);
-      this.emit();
-    });
+  /** コメント欄の実況を、新しい1行に入れ替える */
+  private say(comment: Omit<Comment, 'id'>): void {
+    this.comment = { ...comment, id: this.nextId++ };
   }
 
   private pick([min, max]: Range): number {
@@ -597,7 +743,7 @@ export class GameRunner {
       view: getPlayerView(this.state, HUMAN),
       stage: this.stage,
       log: this.log,
-      toasts: this.toasts,
+      comment: this.comment,
       telop: this.telop,
       humanHandHidden: this.state.aiming[HUMAN] && !this.humanHandUp,
       cpuPeeking: [...this.cpuPeeking] as unknown as Snapshot['cpuPeeking'],
@@ -609,6 +755,11 @@ export class GameRunner {
           : this.deadline === null
             ? 1
             : Math.min(1, this.remainingGameMs() / this.params.AIM_WINDOW_MS),
+      limitGauge:
+        this.limit === null || this.limit.totalMs <= 0
+          ? null
+          : Math.min(1, this.limitRemainingMs() / this.limit.totalMs),
+      timeLimit: this.timeLimitEnabled,
       seed: this.seed,
       speed: this.speed,
     };

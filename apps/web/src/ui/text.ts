@@ -1,7 +1,7 @@
 import { format, type Messages } from '@dobon/i18n';
 import { handTotal, type Card, type GameEvent, type GameResult, type GameState, type PlayerId } from '@dobon/core';
 import type { UiReason } from '../game/controls';
-import type { TelopKind, Toast } from '../game/GameRunner';
+import type { Comment, TelopKind } from '../game/GameRunner';
 
 const PLAYER_KEYS = ['you', 'cpu1', 'cpu2', 'cpu3'] as const;
 
@@ -101,14 +101,36 @@ export function joinNames(m: Messages, players: readonly PlayerId[]): string {
   return players.map((p) => playerName(m, p)).join(m.result.nameSeparator);
 }
 
-/** 知らせ(トースト)の文字 */
-export function toastText(m: Messages, toast: Toast): string {
-  const name = playerName(m, toast.player);
-  switch (toast.kind) {
+/** コメント欄の実況の文字(spec 10節)。自分のことは名前を出さずに言う。自分の手札や合計には触れない */
+export function commentText(m: Messages, comment: Comment): string {
+  const name = playerName(m, comment.player);
+  const you = comment.player === 0;
+  const card = comment.card ? cardLabel(m, comment.card) : '';
+  switch (comment.kind) {
+    case 'initialCard':
+      return format(m.live.initialCard, { card });
+    case 'played':
+      return you ? format(m.live.playedYou, { card }) : format(m.live.played, { name, card });
+    case 'drew':
+      return you ? m.live.drewYou : format(m.live.drew, { name });
+    case 'passed':
+      return you ? m.live.passedYou : format(m.live.passed, { name });
     case 'aimed':
-      return toast.player === 0 ? m.toast.aimedYou : format(m.toast.aimed, { name });
+      return you ? m.live.aimedYou : format(m.live.aimed, { name });
+    case 'aimLost':
+      return you ? m.live.aimLostYou : format(m.live.aimLost, { name });
     case 'aimFailed':
-      return format(m.toast.aimFailed, { total: toast.total ?? 0 });
+      return m.live.aimFailed;
+    case 'myTurn':
+      return m.live.myTurn;
+    case 'stock':
+      return format(m.live.stock, { count: comment.count ?? 0 });
+    case 'timedOutPlay':
+      return format(m.live.timedOutPlay, { card });
+    case 'timedOutDraw':
+      return m.live.timedOutDraw;
+    case 'timedOutPass':
+      return m.live.timedOutPass;
   }
 }
 

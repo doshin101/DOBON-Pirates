@@ -11,7 +11,8 @@
       "seedPlaceholder": "例:123",
       "speed": "進行の速さ",
       "debugMode": "デバッグ表示(CPUの手札・ログを開く・結果にシード)",
-      "speedValue": "×{speed}"
+      "speedValue": "×{speed}",
+      "timeLimit": "制限時間(自分のターン。オフだと時間切れなし)"
     }
   },
   "players": {
@@ -36,13 +37,14 @@
     "backToHome": "ホームへ戻る",
     "deckCounter": "山札の残り枚数",
     "handCounter": "{name}の手札の枚数",
-    "gauge": "張り受付時間の残り",
+    "gauge": "残り時間",
     "comment": "コメント欄",
     "cardBack": "裏向きのカード",
     "topCard": "場札",
     "stashedHand": "伏せた手札(押している間だけ見られます)",
     "peekingHand": "手札の確認中",
-    "aimedCards": "{name}の伏せた手札"
+    "aimedCards": "{name}の伏せた手札",
+    "debugTimeLimit": "制限時間"
   },
   "buttons": {
     "play": "プレイ",
@@ -126,10 +128,24 @@
       "13": "K"
     }
   },
-  "toast": {
-    "aimed": "{name} が張った!",
-    "aimedYou": "張りました",
-    "aimFailed": "張れませんでした(合計{total})"
+  "live": {
+    "initialCard": "初期札は{card}",
+    "played": "{name}が{card}を出した。ドボン受付中!",
+    "playedYou": "{card}を出した",
+    "drew": "{name}がドローした",
+    "drewYou": "ドローした",
+    "passed": "{name}がパスした",
+    "passedYou": "パスした",
+    "aimed": "{name}が張った…",
+    "aimedYou": "張った!",
+    "aimLost": "{name}の張りが外れた",
+    "aimLostYou": "張りが外れた",
+    "aimFailed": "張れなかった…",
+    "myTurn": "次は自分の番",
+    "stock": "山札が残り{count}枚",
+    "timedOutPlay": "時間切れで自動で{card}を出した",
+    "timedOutDraw": "時間切れで自動でドローした",
+    "timedOutPass": "時間切れで自動でパスした"
   },
   "flash": {
     "dobon": "ドボン!",

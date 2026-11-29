@@ -26,16 +26,16 @@ const findSeed = (predicate: (seed: number) => boolean): number => {
 const HUMAN_STARTS = findSeed((s) => startingPlayerOf(s) === HUMAN);
 const CPU_STARTS = findSeed((s) => startingPlayerOf(s) !== HUMAN);
 
-function setup(seed: number, speed = 1) {
+function setup(seed: number, speed = 1, timeLimit = true) {
   const scheduler = createFakeScheduler();
-  const runner = new GameRunner({ seed, speed, scheduler });
+  const runner = new GameRunner({ seed, speed, scheduler, timeLimit });
   runner.start();
   return { runner, scheduler, snap: (): Snapshot => runner.getSnapshot() };
 }
 
 /** 張り受付時間が終わり、初期札をめくって、①ターン開始になるまで進める(人間は張らない) */
-function setupAfterAimWindow(seed: number, speed = 1) {
-  const s = setup(seed, speed);
+function setupAfterAimWindow(seed: number, speed = 1, timeLimit = true) {
+  const s = setup(seed, speed, timeLimit);
   s.scheduler.advance((P.AIM_WINDOW_MS + P.INITIAL_CARD_PAUSE_MS) / speed);
   return s;
 }
@@ -189,13 +189,12 @@ describe('開始時の受付(spec 4-1)', () => {
     expect(snap().state.aiming.some(Boolean)).toBe(true);
   });
 
-  it('誰かが張ると「○○が張った!」の知らせが出て、しばらくして消える', () => {
+  it('誰かが張ると、実況に「○○が張った」が出る', () => {
     const seed = findSeed((s) => [1, 2, 3].some((p) => handTotal(dealt(s).hands[p as 1 | 2 | 3]) <= 13));
     const { scheduler, snap } = setup(seed);
     scheduler.advance(P.CPU_FIRST_AIM_DELAY_MS[1] + 1);
-    expect(snap().toasts.some((t) => t.kind === 'aimed')).toBe(true);
-    scheduler.advance(P.REASON_TOAST_MS + 3000);
-    expect(snap().toasts).toHaveLength(0);
+    expect(snap().comment?.kind).toBe('aimed');
+    expect([1, 2, 3]).toContain(snap().comment?.player);
   });
 
   it('人間も、合計13以下なら、押した時点で張りが確定する。残りが短ければ FIRST_AIM_GRACE_MS(1.5秒)まで延びる', () => {
@@ -257,8 +256,8 @@ describe('ターンの進み方とタイマー', () => {
     expect(snap().stage).toBe('action');
   });
 
-  it('人間の番は、時間無制限(何分たっても、勝手に操作されない)', () => {
-    const { scheduler, snap } = setupAfterAimWindow(HUMAN_STARTS);
+  it('制限時間をオフにすると、人間の番は何分たっても、勝手に操作されない', () => {
+    const { scheduler, snap } = setupAfterAimWindow(HUMAN_STARTS, 1, false);
     scheduler.advance(10 * 60 * 1000);
     expect(snap().stage).toBe('action');
     expect(snap().state.currentPlayer).toBe(HUMAN);
@@ -346,7 +345,7 @@ describe('ゲーム全体:人間が張らない(careful)', () => {
         expect(stages.has('flash')).toBe(false); // 引き分けは、すぐ結果へ
         expect(final.state.stock).toHaveLength(0);
       }
-      scheduler.advance(P.REASON_TOAST_MS + 100); // 知らせ(トースト)が消えたら、動いているタイマーは残らない
+      scheduler.advance(P.TELOP_MS + P.DOBON_FADE_MS + 100); // テロップなどの短い表示が消えたら、動いているタイマーは残らない
       expect(scheduler.pending()).toBe(0);
       const total =
         final.state.stock.length + final.state.hands.reduce((n, h) => n + h.length, 0) + final.state.discard.length;
@@ -450,5 +449,238 @@ describe('ゲーム全体:人間が張って、ドボンも宣言する(reckless
     expect(runner.humanDobon()).toBe(false); // 1回の受付で、宣言は1人1回
     scheduler.advance(P.GRACE_MS + 50);
     expect(snap().state.phase).toBe('finished');
+  });
+});
+
+// ---- M9:制限時間と時間切れ(spec 4-2、6-3、turn-flow 5・7節。T-28・T-29) ----
+
+/** 人間が親で、初期札に出せるカードが2枚以上あるシード(強制プレイの選び方を確かめる) */
+const HUMAN_SEVERAL_PLAYABLE = findSeed((s) => {
+  const state = dealt(s);
+  return state.startingPlayer === HUMAN && playableCards(state.hands[HUMAN], state.stock[0] ?? null).length >= 2;
+});
+/** 人間が親で、初期札に出せるカードがないシード(②で時間切れ → 自動でドロー) */
+const HUMAN_NO_PLAYABLE = findSeed((s) => {
+  const state = dealt(s);
+  return state.startingPlayer === HUMAN && playableCards(state.hands[HUMAN], state.stock[0] ?? null).length === 0;
+});
+
+describe('自分のターンの制限時間(spec 4-2)', () => {
+  it('ゲージは、操作ボタンが押せるようになってから(②の始め)数える。①の間は出ない', () => {
+    const { scheduler, snap } = setupAfterAimWindow(HUMAN_SEVERAL_PLAYABLE);
+    expect(snap().stage).toBe('turnStart');
+    expect(snap().limitGauge).toBeNull();
+    scheduler.advance(P.TURN_START_MS);
+    expect(snap().stage).toBe('action');
+    expect(snap().limitGauge).toBe(1);
+  });
+
+  it('②は ACTION_LIMIT_MS で減っていき、時間切れで自動の操作(②で出せるカードあり → 強制プレイ)', () => {
+    const { scheduler, snap } = setupAfterAimWindow(HUMAN_SEVERAL_PLAYABLE);
+    scheduler.advance(P.TURN_START_MS + P.ACTION_LIMIT_MS / 2);
+    expect(snap().limitGauge).toBeCloseTo(0.5, 1);
+    scheduler.advance(P.ACTION_LIMIT_MS / 2 - 1);
+    expect(snap().state.hands[HUMAN]).toHaveLength(3);
+    scheduler.advance(1);
+    const events = snap().log.map((e) => e.event);
+    expect(events.some((e) => e.type === 'timedOut' && e.kind === 'forcedPlay')).toBe(true);
+    expect(snap().state.hands[HUMAN]).toHaveLength(2);
+    expect(snap().stage).toBe('accept');
+    expect(snap().limitGauge).toBeNull();
+    expect(snap().comment?.kind).toBe('timedOutPlay'); // 実況で伝える
+  });
+
+  it('選んでいるカードがあれば、強制プレイはそのカード。なければ数字が大きいカード(turn-flow 5節)', () => {
+    const state = dealt(HUMAN_SEVERAL_PLAYABLE);
+    const playable = playableCards(state.hands[HUMAN], state.stock[0] ?? null);
+    const biggest = [...playable].sort((a, b) => b.rank - a.rank)[0]!;
+    const other = playable.find((c) => c.rank !== biggest.rank)!;
+    const chosen = setupAfterAimWindow(HUMAN_SEVERAL_PLAYABLE);
+    chosen.runner.setHumanSelection(other);
+    chosen.scheduler.advance(P.TURN_START_MS + P.ACTION_LIMIT_MS);
+    expect(chosen.snap().state.topCard).toEqual(other);
+
+    const none = setupAfterAimWindow(HUMAN_SEVERAL_PLAYABLE);
+    none.scheduler.advance(P.TURN_START_MS + P.ACTION_LIMIT_MS);
+    expect(none.snap().state.topCard?.rank).toBe(biggest.rank);
+  });
+
+  it('②で出せるカードがなければ、時間切れで自動でドロー。そのあと③は AFTER_DRAW_LIMIT_MS を、最初から数える', () => {
+    const { scheduler, snap } = setupAfterAimWindow(HUMAN_NO_PLAYABLE);
+    scheduler.advance(P.TURN_START_MS + P.ACTION_LIMIT_MS);
+    expect(snap().log.some((e) => e.event.type === 'timedOut' && e.event.kind === 'autoDraw')).toBe(true);
+    expect(snap().state.phase).toBe('afterDraw');
+    expect(snap().stage).toBe('action');
+    expect(snap().limitGauge).toBe(1);
+    expect(snap().comment?.kind).toBe('timedOutDraw');
+    scheduler.advance(P.AFTER_DRAW_LIMIT_MS / 2);
+    expect(snap().limitGauge).toBeCloseTo(0.5, 1);
+    scheduler.advance(P.AFTER_DRAW_LIMIT_MS / 2 - 1);
+    expect(snap().state.phase).toBe('afterDraw');
+    scheduler.advance(1);
+    // ドローしたカードで出せれば強制プレイ、出せなければ自動でパス。どちらにしても③は終わる
+    expect(snap().state.phase === 'accept' || snap().state.phase === 'finished').toBe(true);
+    expect(snap().log.some((e) => e.event.type === 'timedOut' && e.event.kind !== 'autoDraw')).toBe(true);
+  });
+
+  it('自分で操作すれば、時間切れは起きない。ドローしたら、③の時間を数え直す', () => {
+    const { runner, scheduler, snap } = setupAfterAimWindow(HUMAN_NO_PLAYABLE);
+    scheduler.advance(P.TURN_START_MS + P.ACTION_LIMIT_MS - 1000);
+    expect(runner.humanDraw()).toBe(true);
+    expect(snap().limitGauge).toBe(1);
+    scheduler.advance(P.AFTER_DRAW_LIMIT_MS - 1);
+    expect(snap().log.some((e) => e.event.type === 'timedOut')).toBe(false);
+  });
+
+  it('進行の速さ ×2 では、ゲージも時間切れも2倍の速さ', () => {
+    const { scheduler, snap } = setupAfterAimWindow(HUMAN_SEVERAL_PLAYABLE, 2);
+    scheduler.advance(P.TURN_START_MS / 2);
+    expect(snap().stage).toBe('action');
+    scheduler.advance(P.ACTION_LIMIT_MS / 4);
+    expect(snap().limitGauge).toBeCloseTo(0.5, 1);
+    scheduler.advance(P.ACTION_LIMIT_MS / 4);
+    expect(snap().log.some((e) => e.event.type === 'timedOut')).toBe(true);
+  });
+
+  it('途中で速さを変えても、残りの割合は変わらない', () => {
+    const { runner, scheduler, snap } = setupAfterAimWindow(HUMAN_SEVERAL_PLAYABLE);
+    scheduler.advance(P.TURN_START_MS + P.ACTION_LIMIT_MS / 2);
+    runner.setSpeed(4);
+    expect(snap().limitGauge).toBeCloseTo(0.5, 1);
+    scheduler.advance(P.ACTION_LIMIT_MS / 2 / 4 - 1);
+    expect(snap().log.some((e) => e.event.type === 'timedOut')).toBe(false);
+    scheduler.advance(2);
+    expect(snap().log.some((e) => e.event.type === 'timedOut')).toBe(true);
+  });
+
+  it('制限時間をオフにすると、ゲージも時間切れもない。途中でオンにすると、最初から数える', () => {
+    const { runner, scheduler, snap } = setupAfterAimWindow(HUMAN_SEVERAL_PLAYABLE, 1, false);
+    scheduler.advance(P.TURN_START_MS);
+    expect(snap().timeLimit).toBe(false);
+    expect(snap().limitGauge).toBeNull();
+    scheduler.advance(P.ACTION_LIMIT_MS * 3);
+    expect(snap().state.hands[HUMAN]).toHaveLength(3);
+    runner.setTimeLimit(true);
+    expect(snap().limitGauge).toBe(1);
+    scheduler.advance(P.ACTION_LIMIT_MS);
+    expect(snap().log.some((e) => e.event.type === 'timedOut')).toBe(true);
+  });
+
+  it('CPUのターンには、ゲージは出ない', () => {
+    const { scheduler, snap } = setupAfterAimWindow(CPU_STARTS);
+    scheduler.advance(P.TURN_START_MS);
+    expect(snap().state.currentPlayer).not.toBe(HUMAN);
+    expect(snap().limitGauge).toBeNull();
+  });
+});
+
+/** 人間が張り受付時間に張り、自分の②で、前のCPUがプレイした場札の受付がまだ開いている場面まで進める */
+function findHumanActionWithWindow() {
+  for (let seed = 1; seed < 400; seed++) {
+    if (startingPlayerOf(seed) === HUMAN) continue;
+    const s = setup(seed);
+    let guard = 0;
+    while (guard++ < 400 && s.snap().stage !== 'ended') {
+      const snap = s.snap();
+      if (snap.stage === 'aimWindow') s.runner.humanAim();
+      if (
+        snap.stage === 'action' &&
+        snap.state.currentPlayer === HUMAN &&
+        snap.state.phase === 'awaitAction' &&
+        snap.state.dobonWindowOpen &&
+        snap.state.aiming[HUMAN]
+      ) {
+        return s;
+      }
+      s.scheduler.advance(50);
+    }
+  }
+  throw new Error('場面が見つからない');
+}
+
+describe('猶予の間は、②の制限時間が止まる(spec 6-3。T-29)', () => {
+  it('自分がドボンを宣言したら、ゲージが止まり、時間切れも起きない', () => {
+    const { runner, scheduler, snap } = findHumanActionWithWindow();
+    scheduler.advance(P.ACTION_LIMIT_MS / 2);
+    expect(snap().limitGauge!).toBeLessThan(1);
+    expect(runner.humanDobon()).toBe(true);
+    expect(snap().stage).toBe('grace');
+    const before = snap().limitGauge!; // 宣言した時点の残り
+    expect(before).toBeGreaterThan(0.4);
+    scheduler.advance(P.GRACE_MS - 100);
+    expect(snap().limitGauge).toBeCloseTo(before, 5);
+    expect(snap().log.some((e) => e.event.type === 'timedOut')).toBe(false);
+    scheduler.advance(P.GRACE_MS); // 判定が出て、ゲームが終わる。制限時間のタイマーは残らない
+    scheduler.advance(P.RESULT_FLASH_MS + 100);
+    expect(snap().stage).toBe('ended');
+    expect(snap().limitGauge).toBeNull();
+    expect(scheduler.pending()).toBe(0);
+  });
+});
+
+describe('実況(コメント欄。spec 10節)', () => {
+  it('CPUがカードを出したら、「ドボン受付中!」の実況に変わる。そのあとCPUが張っても、この実況を消さない', () => {
+    const { scheduler, snap } = setupAfterAimWindow(CPU_STARTS, 1, false);
+    scheduler.advance(P.TURN_START_MS + P.CPU_THINK_MS[1] + 1);
+    const playedEvent = snap().log.map((e) => e.event).find((e) => e.type === 'played');
+    if (playedEvent) {
+      expect(snap().comment?.kind).toBe('played');
+      expect(snap().comment?.player).toBe(playedEvent.player);
+    } else {
+      expect(snap().comment?.kind).toBe('drew'); // 出せなくて、ドローしたとき
+    }
+  });
+
+  it('自分の番になったら「次は自分の番」', () => {
+    const { scheduler, snap } = setupAfterAimWindow(HUMAN_STARTS, 1, false);
+    expect(snap().comment?.kind).toBe('myTurn');
+    scheduler.advance(P.TURN_START_MS);
+    expect(snap().comment?.kind).toBe('myTurn');
+  });
+
+  it('自分の仮押しが失敗したら、「張れなかった」を実況で伝える(合計は言わない)', () => {
+    let found = false;
+    for (let seed = 1; seed < 400 && !found; seed++) {
+      if (startingPlayerOf(seed) !== HUMAN) continue;
+      const { runner, scheduler, snap } = setupAfterAimWindow(seed, 1, false);
+      scheduler.advance(P.TURN_START_MS);
+      if (!runner.humanAim()) continue; // 合計14以上では押せない
+      const options = getTurnOptions(snap().state, HUMAN);
+      if (options.play.ok) continue;
+      if (!runner.humanDraw()) continue;
+      const after = getTurnOptions(snap().state, HUMAN);
+      if (after.play.ok) continue;
+      if (handTotal(snap().state.hands[HUMAN]) < 14) continue;
+      expect(runner.humanPass()).toBe(true);
+      expect(snap().log.some((e) => e.event.type === 'aimFailed')).toBe(true);
+      expect(snap().comment?.kind).toBe('aimFailed');
+      expect(snap().comment).not.toHaveProperty('count');
+      found = true;
+    }
+    expect(found).toBe(true);
+  });
+
+  it('判定の前は、誰がドボンを宣言したかを実況で言わない', () => {
+    const { runner, scheduler, snap } = findHumanActionWithWindow();
+    const before = snap().comment;
+    expect(runner.humanDobon()).toBe(true);
+    expect(snap().comment).toEqual(before);
+    scheduler.advance(P.GRACE_MS + 1);
+  });
+});
+
+describe('人間が何も操作しなくても、制限時間でゲームが最後まで進む(spec 11節)', () => {
+  it.each([1, 2, 3, 4, 5, 6, 7, 8])('シード %i:時間切れの自動の操作だけで、必ず終わる', (seed) => {
+    const { scheduler, snap } = setup(seed, 4);
+    let guard = 0;
+    while (snap().stage !== 'ended' && guard++ < 100_000) scheduler.advance(100);
+    expect(snap().stage).toBe('ended');
+    expect(snap().state.result).not.toBeNull();
+    // 人間は何も操作していないので、人間の手番はすべて時間切れの自動の操作
+    const events = snap().log.map((e) => e.event);
+    const humanTurns = events.filter((e) => e.type === 'turnStarted' && e.player === HUMAN).length;
+    const timedOut = events.filter((e) => e.type === 'timedOut' && e.player === HUMAN).length;
+    expect(timedOut).toBeGreaterThanOrEqual(Math.max(0, humanTurns - 1));
+    expect(scheduler.pending()).toBe(0);
   });
 });

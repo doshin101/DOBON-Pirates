@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getMessages } from '@dobon/i18n';
 import type { Card, GameEvent, GameState } from '@dobon/core';
-import { endLogText, logText, reasonText, telopText, toastText } from './text';
+import type { Comment } from '../game/GameRunner';
+import { commentText, endLogText, logText, reasonText, telopText } from './text';
 
 const m = getMessages();
 const card: Card = { suit: 'S', rank: 8 };
@@ -33,13 +34,32 @@ describe('ログの文字', () => {
   });
 });
 
-describe('知らせ(トースト)の文字', () => {
-  it('自分が張ったら「張りました」、他の人なら「○○が張った!」', () => {
-    expect(toastText(m, { id: 1, kind: 'aimed', player: 0 })).toBe('張りました');
-    expect(toastText(m, { id: 1, kind: 'aimed', player: 2 })).toBe('ダパン が張った!');
+describe('実況の文字(spec 10節)', () => {
+  const c = (kind: Comment['kind'], player: Comment['player'], extra: Partial<Comment> = {}): Comment => ({
+    id: 1,
+    kind,
+    player,
+    ...extra,
   });
-  it('張れなかったときは合計を出す。解除と継続', () => {
-    expect(toastText(m, { id: 1, kind: 'aimFailed', player: 0, total: 17 })).toBe('張れませんでした(合計17)');
+  it('他の人がカードを出したら、「ドボン受付中!」を付ける。自分のときは付けない', () => {
+    expect(commentText(m, c('played', 1, { card: { suit: 'D', rank: 7 } }))).toBe('ワンダが♦7を出した。ドボン受付中!');
+    expect(commentText(m, c('played', 0, { card: { suit: 'D', rank: 7 } }))).toBe('♦7を出した');
+  });
+  it('張った・張りが外れた・張れなかった(自分の合計には触れない)', () => {
+    expect(commentText(m, c('aimed', 2))).toBe('ダパンが張った…');
+    expect(commentText(m, c('aimLost', 3))).toBe('トラキチの張りが外れた');
+    expect(commentText(m, c('aimFailed', 0))).toBe('張れなかった…');
+  });
+  it('ドロー(引いたカードは言わない)・パス・自分の番・山札', () => {
+    expect(commentText(m, c('drew', 1))).toBe('ワンダがドローした');
+    expect(commentText(m, c('passed', 2))).toBe('ダパンがパスした');
+    expect(commentText(m, c('myTurn', 0))).toBe('次は自分の番');
+    expect(commentText(m, c('stock', 0, { count: 10 }))).toBe('山札が残り10枚');
+  });
+  it('時間切れの自動の操作', () => {
+    expect(commentText(m, c('timedOutDraw', 0))).toBe('時間切れで自動でドローした');
+    expect(commentText(m, c('timedOutPass', 0))).toBe('時間切れで自動でパスした');
+    expect(commentText(m, c('timedOutPlay', 0, { card: { suit: 'S', rank: 13 } }))).toBe('時間切れで自動で♠Kを出した');
   });
 });
 
