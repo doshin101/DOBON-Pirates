@@ -11,12 +11,18 @@ import {
   type GameState,
 } from '@dobon/core';
 import { decide, toAction } from './decide';
+import { createPeekRng, shouldPeek } from './peek';
 
 export interface SimulationOptions {
   /** 止まらないかの見張り。これを超えたら例外にする */
   readonly maxSteps?: number;
   /** true なら、起きたこと(イベント)を全部記録する */
   readonly recordEvents?: boolean;
+  /**
+   * true なら、各ターンの①で、張っているCPUが手札を確認するか(見た目だけの動き)を決める。
+   * 確認の乱数は、ゲームの乱数とは別なので、true でも false でも展開は変わらない(T-33)
+   */
+  readonly peek?: boolean;
 }
 
 export interface SimulationResult {
@@ -27,6 +33,8 @@ export interface SimulationResult {
   /** ゲーム中の、誰かの手札の最大枚数 */
   readonly maxHandSize: number;
   readonly steps: number;
+  /** 手札の確認をした回数(options.peek が true のとき) */
+  readonly peeks: number;
   readonly events: readonly GameEvent[];
   readonly finalState: GameState;
 }
@@ -43,6 +51,16 @@ export function simulateGame(seed: number, options: SimulationOptions = {}): Sim
   const events: GameEvent[] = options.recordEvents ? [...created.events] : [];
   let maxHandSize = 3;
   let steps = 0;
+  const peekRng = createPeekRng(seed);
+  let peeks = 0;
+
+  /** ①のたびに、他のCPUが手札を確認するかを決める(確認は見た目だけなので、状態は変えない) */
+  const peekAtTurnStart = (): void => {
+    if (!options.peek) return;
+    for (const player of PLAYER_IDS) {
+      if (player !== state.currentPlayer && shouldPeek(getPlayerView(state, player), peekRng)) peeks++;
+    }
+  };
 
   const apply = (action: Action): void => {
     const result = applyAction(state, action);
@@ -56,12 +74,13 @@ export function simulateGame(seed: number, options: SimulationOptions = {}): Sim
     for (const hand of state.hands) maxHandSize = Math.max(maxHandSize, hand.length);
   };
 
-  // 開始時の受付:張れるCPUは全員張る
+  // 張り受付時間:張れるCPUは全員張る(初期札はまだめくられていない)
   for (const player of PLAYER_IDS) {
     const action = toAction(decide(getPlayerView(state, player), rng), player);
     if (action) apply(action);
   }
-  apply({ type: 'endAimWindow' });
+  apply({ type: 'endAimWindow' }); // 初期札をめくって、親のターン
+  peekAtTurnStart();
 
   while (state.phase !== 'finished') {
     if (++steps > maxSteps) throw new Error(`シード ${seed}: ${maxSteps} 回動いても終わらない`);
@@ -83,7 +102,12 @@ export function simulateGame(seed: number, options: SimulationOptions = {}): Sim
         if (action) apply(action);
       }
     }
-    apply(state.declarations.length > 0 ? { type: 'resolve' } : { type: 'endTurn' });
+    if (state.declarations.length > 0) {
+      apply({ type: 'resolve' });
+    } else {
+      apply({ type: 'endTurn' });
+      peekAtTurnStart();
+    }
   }
 
   return {
@@ -92,6 +116,7 @@ export function simulateGame(seed: number, options: SimulationOptions = {}): Sim
     turns: state.turnCount,
     maxHandSize,
     steps,
+    peeks,
     events,
     finalState: state,
   };

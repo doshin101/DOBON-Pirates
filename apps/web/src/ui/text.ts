@@ -13,6 +13,11 @@ export function cardLabel(m: Messages, card: Card): string {
   return `${m.cards.suits[card.suit]}${m.cards.ranks[card.rank]}`;
 }
 
+/** 場札の文字。初期札をめくる前(場札がない)は空 */
+function topCardLabel(m: Messages, state: GameState): string {
+  return state.topCard ? cardLabel(m, state.topCard) : '';
+}
+
 export type ButtonKind = 'play' | 'draw' | 'pass' | 'aim';
 
 /** 押せない理由の文字(理由がない・文字がないときは空) */
@@ -39,6 +44,8 @@ export function logText(m: Messages, event: GameEvent): string | null {
   switch (event.type) {
     case 'gameStarted':
       return format(m.log.gameStarted, { name: playerName(m, event.startingPlayer) });
+    case 'initialCardRevealed':
+      return format(m.log.topCard, { card: cardLabel(m, event.card) });
     case 'played':
       return format(m.log.played, {
         name: playerName(m, event.player),
@@ -75,7 +82,7 @@ export function endLogText(m: Messages, state: GameState): string | null {
       return format(m.log.endedDobon, {
         winner: playerName(m, result.winner),
         loser: playerName(m, result.loser),
-        card: cardLabel(m, state.topCard),
+        card: topCardLabel(m, state),
         total: handTotal(state.hands[result.winner]),
       });
     case 'foul':
@@ -117,7 +124,7 @@ export function resultTexts(m: Messages, state: GameState, result: GameResult): 
         title: m.result.dobon,
         detail: format(m.result.dobonDetail, {
           loser: playerName(m, result.loser),
-          card: cardLabel(m, state.topCard),
+          card: topCardLabel(m, state),
           winner: playerName(m, result.winner),
           total: handTotal(state.hands[result.winner]),
         }),

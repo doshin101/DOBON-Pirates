@@ -43,7 +43,7 @@ export function ResultScreen({ state, result, seed, onAgain, onHome }: Props) {
           <div className="result__detail">{detail}</div>
         </div>
         <div className="result__top">
-          <CardFace card={state.topCard} big />
+          {state.topCard && <CardFace card={state.topCard} big />}
         </div>
         {PLAYER_IDS.map((player) => {
           const role = roleOf(result, player);

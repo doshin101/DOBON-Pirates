@@ -33,10 +33,10 @@ function setup(seed: number, speed = 1) {
   return { runner, scheduler, snap: (): Snapshot => runner.getSnapshot() };
 }
 
-/** 開始時の受付が終わって、①ターン開始になるまで進める(人間は張らない) */
+/** 張り受付時間が終わり、初期札をめくって、①ターン開始になるまで進める(人間は張らない) */
 function setupAfterAimWindow(seed: number, speed = 1) {
   const s = setup(seed, speed);
-  s.scheduler.advance(P.AIM_WINDOW_MS / speed);
+  s.scheduler.advance((P.AIM_WINDOW_MS + P.INITIAL_CARD_PAUSE_MS) / speed);
   return s;
 }
 
@@ -92,9 +92,69 @@ describe('開始時の受付(spec 4-1)', () => {
     scheduler.advance(P.AIM_WINDOW_MS - 3000 - 1);
     expect(snap().stage).toBe('aimWindow');
     scheduler.advance(1);
+    // 張り受付時間が終わると、初期札をめくる。少し間をおいて(INITIAL_CARD_PAUSE_MS)親のターン
+    expect(snap().stage).toBe('initialCard');
+    expect(snap().countdown).toBeNull();
+    scheduler.advance(P.INITIAL_CARD_PAUSE_MS - 1);
+    expect(snap().stage).toBe('initialCard');
+    scheduler.advance(1);
     expect(snap().stage).toBe('turnStart');
     expect(snap().state.phase).toBe('awaitAction');
-    expect(snap().countdown).toBeNull();
+  });
+
+  it('T-01/T-26 配った直後は場札がなく、張り受付時間が終わると初期札(山札の一番上)が出る。以後、初張りはできない', () => {
+    const seed = findSeed((s) => handTotal(dealt(s).hands[HUMAN]) <= 13);
+    const topOfStock = dealt(seed).stock[0];
+    const { runner, scheduler, snap } = setup(seed);
+
+    // 配った直後:場札なし、山札40枚。ログにも初期札は出ない
+    expect(snap().view.topCard).toBeNull();
+    expect(snap().state.topCard).toBeNull();
+    expect(snap().view.stockCount).toBe(40);
+    expect(JSON.stringify(snap().log)).not.toContain(JSON.stringify(topOfStock));
+    scheduler.advance(P.AIM_WINDOW_MS - 1);
+    expect(snap().view.topCard).toBeNull(); // 最後の1ミリ秒まで、めくらない
+    expect(JSON.stringify(snap().log)).not.toContain(JSON.stringify(topOfStock));
+
+    // 張り受付時間が終わった:初期札が出て、山札は39枚。①の前の間は、張りも操作も受け付けない
+    scheduler.advance(1);
+    expect(snap().stage).toBe('initialCard');
+    expect(snap().view.topCard).toEqual(topOfStock);
+    expect(snap().view.stockCount).toBe(39);
+    expect(snap().log.some((e) => e.event.type === 'initialCardRevealed')).toBe(true);
+    expect(runner.humanAim()).toBe(false);
+    expect(snap().state.aiming[HUMAN]).toBe(false);
+  });
+
+  it('T-34 同じシードなら、親・配り・初期札は ① のときと同じ(createGame と同じカード)', () => {
+    const seed = CPU_STARTS;
+    const { scheduler, snap } = setup(seed);
+    const before = dealt(seed);
+    scheduler.advance(P.AIM_WINDOW_MS);
+    expect(snap().view.topCard).toEqual(before.stock[0]);
+    expect(snap().state.startingPlayer).toBe(before.startingPlayer);
+    for (const player of [0, 1, 2, 3] as const) {
+      expect(snap().state.hands[player]).toEqual(before.hands[player]);
+    }
+  });
+
+  it('T-30 受付が終わった場札と初期札では、公開情報にプレイした人が出ない', () => {
+    const { scheduler, snap } = setup(CPU_STARTS);
+    scheduler.advance(P.AIM_WINDOW_MS + P.INITIAL_CARD_PAUSE_MS + P.TURN_START_MS);
+    expect(snap().view.topCardPlayedBy).toBeNull(); // 初期札
+    // CPU が最初の操作をして、プレイしたら、受付中だけ出る
+    let sawWindow = false;
+    for (let i = 0; i < 400 && snap().stage !== 'ended'; i++) {
+      const v = snap().view;
+      if (v.dobonWindowOpen) {
+        sawWindow = true;
+        expect(v.topCardPlayedBy).toBe(snap().state.topCardPlayedBy);
+      } else {
+        expect(v.topCardPlayedBy).toBeNull();
+      }
+      scheduler.advance(50);
+    }
+    expect(sawWindow).toBe(true);
   });
 
   it.each([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])(
@@ -137,6 +197,8 @@ describe('開始時の受付(spec 4-1)', () => {
     scheduler.advance(P.FIRST_AIM_GRACE_MS - 1);
     expect(snap().stage).toBe('aimWindow'); // 本来の終わり(あと1秒)を過ぎても続いている
     scheduler.advance(1);
+    expect(snap().stage).toBe('initialCard');
+    scheduler.advance(P.INITIAL_CARD_PAUSE_MS);
     expect(snap().stage).toBe('turnStart');
   });
 
@@ -146,6 +208,8 @@ describe('開始時の受付(spec 4-1)', () => {
     scheduler.advance(500);
     runner.humanAim();
     scheduler.advance(P.AIM_WINDOW_MS - 500);
+    expect(snap().stage).toBe('initialCard');
+    scheduler.advance(P.INITIAL_CARD_PAUSE_MS);
     expect(snap().stage).toBe('turnStart');
   });
 
@@ -233,6 +297,8 @@ describe('ターンの進み方とタイマー', () => {
     scheduler.advance(P.AIM_WINDOW_MS / 4 - 1);
     expect(snap().stage).toBe('aimWindow');
     scheduler.advance(1);
+    expect(snap().stage).toBe('initialCard');
+    scheduler.advance(P.INITIAL_CARD_PAUSE_MS / 4);
     expect(snap().stage).toBe('turnStart');
     scheduler.advance(P.TURN_START_MS / 4);
     expect(snap().stage).toBe('action');
@@ -264,7 +330,7 @@ describe('ゲーム全体:人間が張らない(careful)', () => {
         expect(stages.has('flash')).toBe(true); // 「ドボン!」の表示を通る
         expect(result.winner).not.toBe(HUMAN); // 人間は張っていないので、勝てない
         expect(final.state.aiming[result.winner]).toBe(true);
-        expect(handTotal(final.state.hands[result.winner])).toBe(final.state.topCard.rank);
+        expect(handTotal(final.state.hands[result.winner])).toBe(final.state.topCard?.rank);
         expect(final.state.topCardPlayedBy).toBe(result.loser);
       } else {
         expect(stages.has('flash')).toBe(false); // 引き分けは、すぐ結果へ
@@ -352,7 +418,7 @@ describe('ゲーム全体:人間が張って、ドボンも宣言する(reckless
       const s = r.snap().state;
       const res = s.result!;
       if (res.type !== 'dobon') continue;
-      expect(handTotal(s.hands[HUMAN])).toBe(s.topCard.rank);
+      expect(handTotal(s.hands[HUMAN])).toBe(s.topCard?.rank);
       expect(s.topCardPlayedBy).toBe(res.loser);
       expect(res.loser).not.toBe(HUMAN);
     }

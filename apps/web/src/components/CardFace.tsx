@@ -23,3 +23,8 @@ export function CardStack({ count }: { count?: number }) {
     </div>
   );
 }
+
+/** 場札の置き場所の枠。初期札をめくる前(張り受付時間)は、ここに何も置かれていない */
+export function CardSlot({ big }: { big?: boolean }) {
+  return <div className={`card card--empty${big ? ' card--big' : ''}`} aria-hidden="true" />;
+}

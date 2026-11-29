@@ -26,7 +26,7 @@
     "confirmQuit": "Quit this game and go back to home?",
     "yourTurn": "Your turn",
     "turnOf": "{name}'s turn",
-    "initialCard": "Starting card (cannot be Dobon'd)",
+    "initialCardRevealed": "Starting card turned over",
     "playedBy": "Played by {name}",
     "total": "Total",
     "dealer": "Dealer",
@@ -146,8 +146,16 @@
         "heading": "Basics",
         "items": [
           "4 players (you and 3 CPUs) with a 52-card deck (no jokers). One game decides the winner.",
-          "Each player starts with 3 cards. The top card of the deck is turned over as the starting card. The dealer is random. Play goes clockwise.",
+          "Each player starts with 3 cards. The dealer is random, and play goes clockwise from the dealer.",
           "Card values: A = 1, 2–10 as printed, J = 11, Q = 12, K = 13."
+        ]
+      },
+      {
+        "heading": "How a game starts",
+        "items": [
+          "The game starts in this order: deal the hands → aim window (a few seconds) → turn over the starting card → the dealer's turn.",
+          "The starting card is the top card of the deck, turned over after the aim window ends. You decide whether to aim without seeing which card it will be.",
+          "Once the starting card is turned over, you cannot aim until your own turn. The starting card cannot be Dobon'd."
         ]
       },
       {
@@ -162,7 +170,10 @@
         "heading": "Aim",
         "items": [
           "When your hand total is 13 or less, press Aim to become aiming. You cannot declare Dobon unless you are aiming. Everyone can see who is aiming.",
-          "You can press it for a few seconds at the start of the game and during your own turn. If you press it mid-turn, it is reserved: it is confirmed if your total is 13 or less when your play or pass is done, and fails if it is 14 or more.",
+          "You can press it during the aim window and during your own turn. On your turn, it can be pressed when the total of the cards you have not selected is 13 or less (the whole hand if nothing is selected).",
+          "If you press it mid-turn (before your play or pass), it is reserved. A reservation cannot be canceled: it stays even if you change your selection and the total goes to 14 or more. It is confirmed if your total is 13 or less when your play or pass is done, and fails if it is 14 or more.",
+          "During the aim window, and right after your play or pass, the total at the moment you press decides it.",
+          "Your aim must be confirmed before the card you want to Dobon is played. Aiming after it is played does not let you Dobon that card.",
           "If an aiming player's total becomes 14 or more, the aim is removed automatically. You cannot remove it yourself."
         ]
       },
@@ -171,7 +182,9 @@
         "items": [
           "While aiming, when your hand total equals the rank of the top card, flick the Dobon button upward to declare. A simple tap does not declare.",
           "Only cards played by other players count. The starting card and cards you played yourself do not. Matching the total by drawing does not count either.",
-          "You can declare from right after a card is played until the next player makes their first action.",
+          "You can declare from right after a card is played until the next player makes their first action (play or draw). Just selecting a card does not end it.",
+          "Even when it becomes your turn, you can still Dobon the previous player's card until you make your first action. If several players declare, this player has the highest priority.",
+          "After the Dobon window ends, the game does not show who played the top card.",
           "A valid Dobon ends the game: the declarer wins and the player who played that card loses. If several players declare, the one closest clockwise after the player who played wins."
         ]
       },

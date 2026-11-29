@@ -292,3 +292,38 @@ describe('T-19 次のプレイヤーが②で仮押ししても、受付中の�
     expect(errorOf(aiming, { type: 'dobon', player: 0 })).toBe('ownCard');
   });
 });
+
+describe('T-27 手番のプレイヤーも、最初の操作の前なら、前のプレイヤーの場札にドボンできる', () => {
+  // 0番が H9 をプレイした直後に、1番のターンが始まった(①②)。1番は合計9で張っている
+  const turnOfPlayer1 = (overrides: Partial<GameState> = {}): GameState =>
+    windowAfterPlayBy0({ phase: 'awaitAction', currentPlayer: 1, ...overrides });
+
+  it('手番の1番が、最初の操作の前にドボンを宣言でき、判定で勝者になる', () => {
+    const { state } = run(turnOfPlayer1(), { type: 'dobon', player: 1 }, { type: 'resolve' });
+    expect(state.result).toEqual({ type: 'dobon', winner: 1, loser: 0 });
+  });
+
+  it('優先順位が最も高い:ほかの人(2番・3番)が先に宣言しても、手番の1番が勝つ', () => {
+    const { state } = run(
+      turnOfPlayer1(),
+      { type: 'dobon', player: 3 },
+      { type: 'dobon', player: 2 },
+      { type: 'dobon', player: 1 },
+      { type: 'resolve' },
+    );
+    expect(state.result).toEqual({ type: 'dobon', winner: 1, loser: 0 });
+  });
+
+  it('宣言があるあいだ、手番の1番の操作(ドロー・プレイ)は判定まで止まる', () => {
+    const { state } = run(turnOfPlayer1(), { type: 'dobon', player: 2 });
+    expect(errorOf(state, { type: 'draw', player: 1 })).toBe('resolutionPending');
+    expect(errorOf(state, { type: 'play', player: 1, card: c('C4') })).toBe('resolutionPending');
+  });
+
+  it('手番の1番が最初の操作(ドロー)を実行したあとは、受付が閉じて、無効になる', () => {
+    const { state } = run(turnOfPlayer1(), { type: 'draw', player: 1 });
+    const { state: after, events } = run(state, { type: 'dobon', player: 1 });
+    expect(events).toEqual([{ type: 'dobonVoid', player: 1 }]);
+    expect(after.declarations).toEqual([]);
+  });
+});

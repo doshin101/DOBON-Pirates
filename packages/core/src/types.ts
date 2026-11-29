@@ -43,10 +43,14 @@ export interface GameState {
   /** 山札。次にドローされるカードが先頭(index 0) */
   readonly stock: readonly Card[];
   readonly hands: Quad<readonly Card[]>;
-  /** 捨て札(初期札とプレイされたカード全部。最後が場札) */
+  /** 捨て札(初期札とプレイされたカード全部。最後が場札)。初期札をめくるまでは空 */
   readonly discard: readonly Card[];
-  readonly topCard: Card;
-  /** 場札をプレイした人。初期札のときは null(= isInitialCard) */
+  /**
+   * 場札。**初期札をめくるまでは null**(張り受付時間の間は、場札がない)。
+   * 初期札は「配り終えたあとの山札の一番上」で、めくるまでは山札の先頭にある(T-34)
+   */
+  readonly topCard: Card | null;
+  /** 場札をプレイした人。初期札のとき(と、初期札をめくる前)は null(= isInitialCard) */
   readonly topCardPlayedBy: PlayerId | null;
   readonly startingPlayer: PlayerId;
   readonly currentPlayer: PlayerId;
@@ -68,12 +72,21 @@ export interface GameState {
 
 /** 操作(状態を変えるもの)。時間に関わるものも、外から渡す操作にしている */
 export type Action =
-  | { readonly type: 'aim'; readonly player: PlayerId }
+  /**
+   * 張りボタン。selected は、いま選んでいるカード(②③のとき。張りボタンが押せる条件に使う)。
+   * 選んでいなければ省く
+   */
+  | { readonly type: 'aim'; readonly player: PlayerId; readonly selected?: Card | null }
   | { readonly type: 'play'; readonly player: PlayerId; readonly card: Card }
   | { readonly type: 'draw'; readonly player: PlayerId }
   | { readonly type: 'pass'; readonly player: PlayerId }
   | { readonly type: 'dobon'; readonly player: PlayerId }
-  /** 開始時の受付が終わった。親のターンが始まる */
+  /**
+   * 時間切れ(turn-flow 5節)。時間そのものは扱わず、外から渡す。
+   * ②③で、強制プレイ・自動ドロー・自動パスのどれかを行う。selected は選んでいるカード
+   */
+  | { readonly type: 'timeout'; readonly player: PlayerId; readonly selected?: Card | null }
+  /** 張り受付時間が終わった。初期札をめくって、親のターンが始まる */
   | { readonly type: 'endAimWindow' }
   /** ④(操作完了の直後)が終わった。ターンが終わり、次の人のターンが始まる */
   | { readonly type: 'endTurn' }
@@ -82,10 +95,18 @@ export type Action =
 
 export type AimSource = 'first' | 'immediate' | 'provisional';
 
+/** 時間切れの自動の操作 */
+export type TimeoutKind = 'forcedPlay' | 'autoDraw' | 'autoPass';
+
 /** 起きたこと。ログや将来の演出に使う。dobonDeclared は判定まで本人以外に見せないこと */
 export type GameEvent =
-  | { readonly type: 'gameStarted'; readonly startingPlayer: PlayerId; readonly topCard: Card }
+  /** 配り終わった。初期札はまだめくっていないので、知らせない */
+  | { readonly type: 'gameStarted'; readonly startingPlayer: PlayerId }
   | { readonly type: 'aimWindowEnded' }
+  /** 初期札をめくった(張り受付時間の終わり) */
+  | { readonly type: 'initialCardRevealed'; readonly card: Card }
+  /** 時間切れで、自動の操作を行う(そのあとに、プレイ・ドロー・パスのイベントが続く) */
+  | { readonly type: 'timedOut'; readonly player: PlayerId; readonly kind: TimeoutKind }
   | { readonly type: 'turnStarted'; readonly player: PlayerId }
   | { readonly type: 'played'; readonly player: PlayerId; readonly card: Card }
   | { readonly type: 'drew'; readonly player: PlayerId; readonly card: Card }

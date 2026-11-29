@@ -8,7 +8,7 @@ export const TEST_SEEDS = {
   /** あなたがドボンして勝つ */
   win: { seed: 113, policy: 'standard' as PolicyName },
   /** ドボンされて負ける(あなたが出したカードに、CPUがドボンする) */
-  lose: { seed: 386, policy: 'standard' as PolicyName },
+  lose: { seed: 660, policy: 'standard' as PolicyName },
   /** チョンボで負ける(合計が合わないのにドボンする) */
   foul: { seed: 26, policy: 'reckless' as PolicyName },
   /** 引き分け(山札がなくなる。長い) */

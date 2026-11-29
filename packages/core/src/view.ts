@@ -16,8 +16,12 @@ export interface PlayerView {
   readonly provisionalAim: boolean;
   /** 自分が今の受付でドボンを宣言したか */
   readonly declared: boolean;
-  readonly topCard: Card;
-  /** 場札をプレイした人。初期札なら null */
+  /** 場札。初期札をめくる前(張り受付時間)は null */
+  readonly topCard: Card | null;
+  /**
+   * 場札をプレイした人。**ドボン受付中だけ**入る(M-8)。
+   * 受付が終わった場札と初期札では、どちらも null(誰がプレイしたかも、初期札かどうかも、公開しない)
+   */
   readonly topCardPlayedBy: PlayerId | null;
   readonly startingPlayer: PlayerId;
   readonly currentPlayer: PlayerId;
@@ -40,7 +44,7 @@ export function getPlayerView(state: GameState, player: PlayerId): PlayerView {
     provisionalAim: state.provisionalAim[player],
     declared: state.declarations.includes(player),
     topCard: state.topCard,
-    topCardPlayedBy: state.topCardPlayedBy,
+    topCardPlayedBy: state.dobonWindowOpen ? state.topCardPlayedBy : null,
     startingPlayer: state.startingPlayer,
     currentPlayer: state.currentPlayer,
     phase: state.phase,

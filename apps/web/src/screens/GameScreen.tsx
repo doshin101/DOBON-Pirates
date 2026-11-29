@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Settings, Speed } from '../debug';
 import { sameCard, handTotal, type Card, type PlayerId } from '@dobon/core';
 import { format, getMessages } from '@dobon/i18n';
-import { CardFace, CardStack } from '../components/CardFace';
+import { CardFace, CardSlot, CardStack } from '../components/CardFace';
 import { DebugPanel } from '../components/DebugPanel';
 import { Hand } from '../components/Hand';
 import { LogPanel } from '../components/LogPanel';
@@ -39,7 +39,7 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
   const { runner, snapshot } = useGame(seed, settings.speed);
   const [selected, setSelected] = useState<Card | null>(null);
 
-  const { state, stage } = snapshot;
+  const { state, stage, view } = snapshot;
   const hand = sortHand(state.hands[HUMAN]);
   const controls = getHumanControls(snapshot, hand, selected);
   const holding = selected && hand.some((c) => sameCard(c, selected)) && controls.canAct ? selected : null;
@@ -74,15 +74,20 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
     if (finished || window.confirm(m.game.confirmQuit)) onExit();
   };
 
+  // 対戦開始時(張り受付時間と、初期札をめくった直後)は、まだ誰のターンでもない
+  const beforeFirstTurn = stage === 'aimWindow' || stage === 'initialCard';
   const message =
     stage === 'aimWindow' && snapshot.countdown !== null
       ? format(m.game.countdown, { count: snapshot.countdown })
-      : finished
-        ? ''
-        : myTurn
-          ? m.game.yourTurn
-          : format(m.game.turnOf, { name: playerName(m, state.currentPlayer) });
-  const playedBy = state.topCardPlayedBy;
+      : stage === 'initialCard'
+        ? m.game.initialCardRevealed
+        : finished
+          ? ''
+          : myTurn
+            ? m.game.yourTurn
+            : format(m.game.turnOf, { name: playerName(m, state.currentPlayer) });
+  // 場札をプレイした人は、受付中だけ見せる(M-8)。受付が終わったら、誰が出したかも初期札かどうかも出さない
+  const playedBy = view.dobonWindowOpen ? view.topCardPlayedBy : null;
 
   return (
     <div className="game">
@@ -103,28 +108,26 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
             count={state.hands[player].length}
             aiming={state.aiming[player]}
             isDealer={state.startingPlayer === player}
-            isTurn={!finished && stage !== 'aimWindow' && state.currentPlayer === player}
+            isTurn={!finished && !beforeFirstTurn && state.currentPlayer === player}
           />
         ))}
         <div className="center">
           <div className="pile">
             <CardStack />
-            <div className={state.dobonWindowOpen ? 'window' : undefined}>
-              <CardFace card={state.topCard} big />
+            <div className={view.dobonWindowOpen ? 'window' : undefined}>
+              {view.topCard ? <CardFace card={view.topCard} big /> : <CardSlot big />}
             </div>
           </div>
-          {state.dobonWindowOpen && <div className="window-label">{m.game.dobonWindow}</div>}
+          {view.dobonWindowOpen && <div className="window-label">{m.game.dobonWindow}</div>}
           <div className="center__note">
-            {playedBy === null
-              ? m.game.initialCard
-              : format(m.game.playedBy, { name: playerName(m, playedBy) })}
+            {playedBy === null ? '' : format(m.game.playedBy, { name: playerName(m, playedBy) })}
           </div>
         </div>
         <div className="msg">{message}</div>
         <Toasts toasts={snapshot.toasts} />
       </section>
 
-      <section className={`me${myTurn && !finished && stage !== 'aimWindow' ? ' turnmark' : ''}`}>
+      <section className={`me${myTurn && !finished && !beforeFirstTurn ? ' turnmark' : ''}`}>
         <div className="me__head">
           <span>
             {playerName(m, HUMAN)}
@@ -140,7 +143,7 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
           <Control kind="play" state={controls.play} primary={controls.play.enabled} onPress={play} />
           <Control kind="draw" state={controls.draw} onPress={draw} />
           <Control kind="pass" state={controls.pass} onPress={pass} />
-          <MainButton state={controls.main} onAim={() => runner.humanAim()} onDobon={() => runner.humanDobon()} />
+          <MainButton state={controls.main} onAim={() => runner.humanAim(holding)} onDobon={() => runner.humanDobon()} />
         </div>
       </section>
 

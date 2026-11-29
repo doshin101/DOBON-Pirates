@@ -3,6 +3,7 @@ export * from './types';
 export * from './cards';
 export * from './rng';
 export * from './checks';
+export * from './timeout';
 export * from './game';
 export * from './view';
 export * from './params';
