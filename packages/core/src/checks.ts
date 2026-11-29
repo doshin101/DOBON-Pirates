@@ -1,4 +1,4 @@
-import { handTotal, playableCards } from './cards';
+import { aimButtonTotal, playableCards } from './cards';
 import {
   AIM_MAX_TOTAL,
   type Card,
@@ -55,12 +55,23 @@ export function checkPass(state: GameState, player: PlayerId): Check {
   return OK;
 }
 
-/** 張りボタンを押せるか(spec 5-1)。押した時点の合計が13以下で、開始時の受付か自分のターン */
-export function checkAim(state: GameState, player: PlayerId): Check {
+/**
+ * 張りボタンを押せるか(spec 5-1、turn-flow 6節)。
+ * 張り受付時間か自分のターンで、**選択していないカードの合計が13以下**のとき。
+ * 何も選んでいなければ手札全体の合計。選択は②③のときだけ見る(張り受付時間と④には選択がない)。
+ * 仮押しのあとに選択を変えても、仮押しは取り消されない(applyAction 側。ここは「押せるか」だけ)。
+ */
+export function checkAim(
+  state: GameState,
+  player: PlayerId,
+  selected: Card | null = null,
+): Check {
   if (state.phase === 'finished') return no('gameFinished');
   if (state.aiming[player] || state.provisionalAim[player]) return no('alreadyAiming');
   if (state.phase !== 'aimWindow' && player !== state.currentPlayer) return no('notYourTurn');
-  if (handTotal(state.hands[player]) > AIM_MAX_TOTAL) return no('totalTooHigh');
+  const choosing = state.phase === 'awaitAction' || state.phase === 'afterDraw';
+  const total = aimButtonTotal(state.hands[player], choosing ? selected : null);
+  if (total > AIM_MAX_TOTAL) return no('totalTooHigh');
   return OK;
 }
 
@@ -88,12 +99,16 @@ export interface TurnOptions {
 }
 
 /** 画面のボタンを、押せるか・押せない理由つきで出すための一覧 */
-export function getTurnOptions(state: GameState, player: PlayerId): TurnOptions {
+export function getTurnOptions(
+  state: GameState,
+  player: PlayerId,
+  selected: Card | null = null,
+): TurnOptions {
   return {
     play: checkPlay(state, player),
     draw: checkDraw(state, player),
     pass: checkPass(state, player),
-    aim: checkAim(state, player),
+    aim: checkAim(state, player, selected),
     dobon: checkDobon(state, player),
     playableCards: playableCards(state.hands[player], state.topCard),
   };

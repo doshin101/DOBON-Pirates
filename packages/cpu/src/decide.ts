@@ -41,6 +41,7 @@ export function decide(view: PlayerView, rng: Rng): CpuDecision {
     view.dobonWindowOpen &&
     aiming &&
     !view.declared &&
+    view.topCard !== null &&
     view.topCardPlayedBy !== null &&
     view.topCardPlayedBy !== view.player &&
     total === view.topCard.rank
@@ -55,8 +56,8 @@ export function decide(view: PlayerView, rng: Rng): CpuDecision {
     return !aiming && total <= AIM_MAX_TOTAL ? { kind: 'aim' } : NONE;
   }
 
-  // ターンの操作
-  if (view.currentPlayer !== view.player) return NONE;
+  // ターンの操作(場札がない = 初期札をめくる前は、操作できない)
+  if (view.currentPlayer !== view.player || view.topCard === null) return NONE;
   const playable = playableCards(view.hand, view.topCard);
   if (view.phase === 'awaitAction') {
     if (view.hand.length >= 2 && playable.length > 0) return playRandom(playable, rng);

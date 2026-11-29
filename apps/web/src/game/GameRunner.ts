@@ -11,6 +11,7 @@ import {
   type GameState,
   type Params,
   type PlayerId,
+  type PlayerView,
   type Range,
   type Rng,
 } from '@dobon/core';
@@ -32,7 +33,8 @@ export const browserScheduler: Scheduler = {
 
 /**
  * 画面から見た進み具合(spec 4-1、4-2、6-3)。
- * - aimWindow:開始時の受付(カウントダウン。初張りができる)
+ * - aimWindow:張り受付時間(カウントダウン。初張りができる。初期札はまだない)
+ * - initialCard:初期札をめくった直後(INITIAL_CARD_PAUSE_MS。操作はできない。初張りも終わり)
  * - turnStart:①「○○の番」の表示中(操作はできない)
  * - action:②③ 操作待機・操作中(人間は時間無制限。CPUは少し待って操作する)
  * - accept:④ 操作完了の直後(プレイなら ACCEPT_MIN_MS、パスなら PASS_PAUSE_MS)
@@ -42,6 +44,7 @@ export const browserScheduler: Scheduler = {
  */
 export type Stage =
   | 'aimWindow'
+  | 'initialCard'
   | 'turnStart'
   | 'action'
   | 'accept'
@@ -65,10 +68,15 @@ export interface Toast {
 
 export interface Snapshot {
   readonly state: GameState;
+  /**
+   * 人間に見せてよい公開情報(M-8)。場札、場札をプレイした人(受付中だけ)など、
+   * 画面に出す場札まわりの表示は、state ではなくこちらを使う
+   */
+  readonly view: PlayerView;
   readonly stage: Stage;
   readonly log: readonly LogEntry[];
   readonly toasts: readonly Toast[];
-  /** 開始時の受付のカウントダウン(4・3・2・1)。受付中でなければ null */
+  /** 張り受付時間のカウントダウン(4・3・2・1)。受付中でなければ null */
   readonly countdown: number | null;
   readonly seed: number;
   readonly speed: number;
@@ -179,14 +187,17 @@ export class GameRunner {
     return this.humanAct({ type: 'pass', player: HUMAN });
   }
 
-  /** 張りボタン。開始時の受付、または自分のターンの②③④のとき(②③は仮押し) */
-  humanAim(): boolean {
+  /**
+   * 張りボタン。張り受付時間、または自分のターンの②③④のとき(②③は仮押し)。
+   * selected は、いま選んでいるカード(張りボタンが押せる条件に使う)
+   */
+  humanAim(selected: Card | null = null): boolean {
     if (!this.running) return false;
     const myTurn = this.state.currentPlayer === HUMAN;
     const allowed =
       this.stage === 'aimWindow' || (myTurn && (this.stage === 'action' || this.stage === 'accept'));
     if (!allowed) return false;
-    return this.apply({ type: 'aim', player: HUMAN }) !== null;
+    return this.apply({ type: 'aim', player: HUMAN, selected }) !== null;
   }
 
   /** ドボンの宣言(上フリック)。宣言を受け付けたら true */
@@ -237,7 +248,7 @@ export class GameRunner {
           this.addToast({ kind: 'aimLost', player: event.player }, this.params.REASON_TOAST_MS);
           break;
         case 'stillAiming':
-          this.addToast({ kind: 'stillAiming', player: event.player }, this.params.STILL_AIMING_TOAST_MS);
+          this.addToast({ kind: 'stillAiming', player: event.player }, this.params.TELOP_MS);
           break;
         case 'dobonDeclared':
           declared = true;
@@ -284,6 +295,14 @@ export class GameRunner {
     switch (this.stage) {
       case 'aimWindow':
         this.resumeAimWindow();
+        break;
+      case 'initialCard':
+        // 初期札をめくってから、親のターンを始めるまで(spec 4-1 の4)
+        this.later('flow', this.params.INITIAL_CARD_PAUSE_MS, () => {
+          this.stage = 'turnStart';
+          this.emit();
+          this.resume();
+        });
         break;
       case 'turnStart':
         this.later('flow', this.params.TURN_START_MS, () => {
@@ -384,11 +403,12 @@ export class GameRunner {
     this.scheduleAimWindowTimers();
   }
 
+  /** 張り受付時間が終わった。初期札をめくる(以後、初張りはできない)。少し間をおいて、親のターン */
   private endAimWindow(): void {
     if (this.apply({ type: 'endAimWindow' }) === null) return;
     this.deadline = null;
     this.countdown = null;
-    this.stage = 'turnStart';
+    this.stage = 'initialCard';
     this.emit();
     this.resume();
   }
@@ -462,6 +482,7 @@ export class GameRunner {
   private makeSnapshot(): Snapshot {
     return {
       state: this.state,
+      view: getPlayerView(this.state, HUMAN),
       stage: this.stage,
       log: this.log,
       toasts: this.toasts,

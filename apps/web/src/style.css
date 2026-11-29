@@ -72,6 +72,8 @@ button { font: inherit; color: inherit; }
   line-height: 1;
 }
 .card--big { width: 58px; height: 82px; font-size: 19px; }
+/* 場札の置き場所の枠(初期札をめくる前。まだ場札がない) */
+.card--empty { border-style: dashed; border-color: #999; background: transparent; }
 
 .stack {
   position: relative;

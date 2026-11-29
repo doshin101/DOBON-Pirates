@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Card, GameState, Rank, Suit } from '@dobon/core';
+import { getPlayerView, type Card, type GameState, type Rank, type Suit } from '@dobon/core';
 import { getHumanControls } from './controls';
 import type { Snapshot, Stage } from './GameRunner';
 
@@ -24,7 +24,7 @@ function snapshot(overrides: Partial<GameState>, stage: Stage = 'action'): Snaps
     result: null,
     ...overrides,
   };
-  return { state, stage, log: [], toasts: [], countdown: null, seed: 1, speed: 1 };
+  return { state, view: getPlayerView(state, 0), stage, log: [], toasts: [], countdown: null, seed: 1, speed: 1 };
 }
 
 describe('カードの状態(spec 4-4)', () => {
@@ -113,6 +113,36 @@ describe('ボタンと、押せない理由(spec 4-3)', () => {
       enabled: false,
       reason: 'totalTooHigh',
     });
+  });
+});
+
+describe('T-24 張りボタン:選択していないカードの合計が13以下のときだけ押せる(画面側)', () => {
+  // 合計16:H5 + D3... ではなく、場札 H9 に出せる H8 を使う(16 = H8 + C5 + C3)
+  const snap = snapshot({ hands: [[c('H', 8), c('C', 5), c('C', 3)], [c('C', 4)], [c('C', 4)], [c('C', 4)]] });
+  const hand = snap.state.hands[0];
+  const aim = (selected: Card | null) => getHumanControls(snap, hand, selected).main;
+
+  it('何も選んでいなければ全体の合計(16)で見て、押せない', () => {
+    expect(aim(null)).toEqual({ kind: 'aim', enabled: false, reason: 'totalTooHigh' });
+  });
+  it('出すと13以下になるカードを選ぶと、押せる。選択を外すと、また押せない', () => {
+    expect(aim(c('H', 8))).toEqual({ kind: 'aim', enabled: true, reason: null }); // 16 - 8 = 8
+    expect(aim(null)).toEqual({ kind: 'aim', enabled: false, reason: 'totalTooHigh' });
+  });
+  it('仮押しのあとは、選択を変えて14以上になっても「張り(予約中)」のまま(取り消せない)', () => {
+    const pressed = snapshot({
+      hands: [[c('H', 8), c('H', 2), c('C', 9)], [c('C', 4)], [c('C', 4)], [c('C', 4)]],
+      provisionalAim: [true, false, false, false],
+    });
+    expect(getHumanControls(pressed, pressed.state.hands[0], c('H', 2)).main).toEqual({ kind: 'aimReserved' });
+    expect(getHumanControls(pressed, pressed.state.hands[0], null).main).toEqual({ kind: 'aimReserved' });
+  });
+  it('自分が操作できない間(①など)に選択が残っていても、張りの判定には使わない', () => {
+    const turnStart = snapshot(
+      { hands: [[c('H', 8), c('C', 5), c('C', 3)], [c('C', 4)], [c('C', 4)], [c('C', 4)]] },
+      'turnStart',
+    );
+    expect(getHumanControls(turnStart, hand, c('H', 8)).main).toEqual({ kind: 'aim', enabled: false, reason: null });
   });
 });
 

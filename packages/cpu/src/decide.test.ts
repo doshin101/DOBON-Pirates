@@ -45,6 +45,11 @@ describe('CPUの張り', () => {
     const s = state({ phase: 'aimWindow', topCardPlayedBy: null });
     expect(decideFor(s, 1)).toEqual({ kind: 'aim' });
   });
+  it('張り受付時間(初期札をめくる前。場札がない)でも、初張りを決められる', () => {
+    const s = state({ phase: 'aimWindow', topCard: null, topCardPlayedBy: null, discard: [] });
+    expect(decideFor(s, 1)).toEqual({ kind: 'aim' });
+    expect(decideFor(s, 0)).toEqual({ kind: 'aim' }); // 親も、張り受付時間は張れる
+  });
   it('開始時:合計14以上なら、張らない', () => {
     const s = state({
       phase: 'aimWindow',

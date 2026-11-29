@@ -9,7 +9,7 @@ import { sortHand } from './sortHand';
  * 同じシードで同じ方針なら、いつも同じ結果になる。シードを探す・結果を確かめるために使う。
  *
  * どちらの方針も、次のとおり操作する:
- *   1. 開始時のカウントダウン中に、「張り」が押せるなら押す
+ *   1. 張り受付時間中に、「張り」が押せるなら押す
  *   2. 自分の番の最初(②)に、「張り」が押せるなら押す(予約)
  *   3. 出せるカードがあれば、手札の一番左の出せるカードを出す。なければドローし、
  *      ドローのあと出せるなら一番左の出せるカードを出し、出せなければパスする
@@ -28,7 +28,7 @@ export function stepHuman(runner: GameRunner, policy: PolicyName): void {
 
   if (main.kind === 'dobon' && main.mode === 'ready') {
     const total = hand.reduce((sum, card) => sum + card.rank, 0);
-    if (policy === 'reckless' || total === state.topCard.rank) {
+    if (policy === 'reckless' || total === state.topCard?.rank) {
       runner.humanDobon();
       return;
     }

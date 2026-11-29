@@ -39,10 +39,35 @@ describe('T-23 CPUだけで1000ゲーム回しても、エラーや止まりが�
       if (game.result.type !== 'dobon') continue;
       const { winner, loser } = game.result;
       const total = game.finalState.hands[winner].reduce((sum, card) => sum + card.rank, 0);
-      expect(total).toBe(game.finalState.topCard.rank);
+      expect(total).toBe(game.finalState.topCard?.rank);
       expect(game.finalState.aiming[winner]).toBe(true);
       expect(game.finalState.topCardPlayedBy).toBe(loser);
       expect(winner).not.toBe(loser);
     }
+  });
+});
+
+describe('T-33 CPUの手札の確認を出しても出さなくても、同じシードなら同じ展開になる', () => {
+  it.each([1, 2, 42, 2024, 99])('シード %i:確認ありでも、結果・起きたこと・最終の状態が同じ', (seed) => {
+    const without = simulateGame(seed, { recordEvents: true });
+    const withPeek = simulateGame(seed, { recordEvents: true, peek: true });
+    expect(withPeek.events).toEqual(without.events);
+    expect(withPeek.result).toEqual(without.result);
+    expect(withPeek.finalState).toEqual(without.finalState);
+    expect(withPeek.turns).toBe(without.turns);
+  });
+
+  it('確認は、実際に起きている(確認の判定が働いていないだけ、ということがない)', () => {
+    let total = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const game = simulateGame(seed, { peek: true });
+      expect(game.peeks).toBeGreaterThanOrEqual(0);
+      total += game.peeks;
+    }
+    expect(total).toBeGreaterThan(0);
+  });
+
+  it('確認の回数も、同じシードなら同じ(確認の乱数もシード付き)', () => {
+    expect(simulateGame(7, { peek: true }).peeks).toBe(simulateGame(7, { peek: true }).peeks);
   });
 });

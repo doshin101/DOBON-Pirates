@@ -59,9 +59,12 @@ export function getHumanControls(
   selected: Card | null,
 ): HumanControls {
   const { state, stage } = snapshot;
-  const options = getTurnOptions(state, HUMAN);
   const myTurn = state.currentPlayer === HUMAN && state.phase !== 'finished';
   const canAct = myTurn && stage === 'action';
+  // 選んでいるカード(手札にあるものだけ。自分が操作できるときだけ)
+  const holding = canAct && selected !== null && hand.some((c) => sameCard(c, selected)) ? selected : null;
+  // 張りボタンが押せるかは、選択していないカードの合計で決まる(spec 5-1)
+  const options = getTurnOptions(state, HUMAN, holding);
 
   // 自分のターンでも①(表示中)や④の間は押せないが、理由は出さない(すぐ変わるため)。
   // 自分のターンでないときは、core が返す理由(自分の番ではありません)を出す。
@@ -74,15 +77,13 @@ export function getHumanControls(
     return { enabled: false, reason: myTurn || check.ok ? null : check.reason };
   };
 
-  const holding = canAct && selected !== null && hand.some((c) => sameCard(c, selected)) ? selected : null;
-
   const playCheck = options.play;
   // プレイは、出せるカードを1枚選んでいるときだけ押せる(選んでいないときは理由なし)
   const play: ButtonState = gate(playCheck);
   const playNow: ButtonState = canAct && play.enabled && !holding ? { enabled: false, reason: null } : play;
 
   const cardStates = hand.map((card): CardState => {
-    if (!canAct || !playCheck.ok || !isPlayable(card, state.topCard)) return 'unplayable';
+    if (!canAct || !playCheck.ok || !state.topCard || !isPlayable(card, state.topCard)) return 'unplayable';
     if (holding) return sameCard(card, holding) ? 'selected' : 'blocked';
     return 'selectable';
   });
