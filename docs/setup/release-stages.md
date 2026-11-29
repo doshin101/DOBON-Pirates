@@ -21,7 +21,7 @@
 | 段階 | ブランチ名 | アドレス | 状態 |
 |---|---|---|---|
 | ① ミニマム版 | `minimum` | https://minimum.dobon-game.pages.dev/ | 公開ずみ(2026-11-16。PWAまで入った状態) |
-| ② ミニマム改良版 | `minimum-plus` | https://minimum-plus.dobon-game.pages.dev/ | これから |
+| ② ミニマム改良版 | `minimum-ui` | https://minimum-ui.dobon-game.pages.dev/ | これから(ブランチ名は 2026-11-29 にカイさんが決定) |
 | ③ ベーシック版 | `basic` | https://basic.dobon-game.pages.dev/ | これから |
 | ④ ベーシック改良版 | `basic-plus` | https://basic-plus.dobon-game.pages.dev/ | これから |
 | ⑤ UI改良版 | `ui-plus` | https://ui-plus.dobon-game.pages.dev/ | これから |
@@ -32,7 +32,7 @@
 ## 段階を終えるときの手順
 
 1. カイさんが Claude に「② ミニマム改良版を公開して」のように頼む
-2. Claude が、`main` の最新から、その段階のブランチを作る(例:`minimum-plus`)
+2. Claude が、`main` の最新から、その段階のブランチを作る(例:`minimum-ui`)
 3. Cloudflare が自動でビルドする(1〜3分)
 4. カイさんが、スマホで `https://ブランチ名.dobon-game.pages.dev/` を開いて、遊べることを確認する
 5. この文書の表を、「公開ずみ」に直す(Claude がPRを出す)
@@ -53,7 +53,7 @@
 
 1. リポジトリの「Settings」→「Rules」→「Rulesets」→「New ruleset」→「New branch ruleset」
 2. 名前を「stages」にして、Enforcement を「Active」にする
-3. 「Target branches」→「Add target」→「Include by pattern」に、段階のブランチ名を入れる(`minimum`、`minimum-plus` など。いくつか追加する)
+3. 「Target branches」→「Add target」→「Include by pattern」に、段階のブランチ名を入れる(`minimum`、`minimum-ui` など。いくつか追加する)
 4. ルールのうち「Restrict deletions」(削除を禁止)と「Block force pushes」(強制の上書きを禁止)にチェックを入れる
 5. 「Create」
 
