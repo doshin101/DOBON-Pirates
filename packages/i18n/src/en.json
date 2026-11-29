@@ -39,14 +39,16 @@
     "gauge": "Aim window time left",
     "comment": "Comments",
     "cardBack": "Face-down card",
-    "topCard": "Top card"
+    "topCard": "Top card",
+    "stashedHand": "Face-down hand (hold to peek)",
+    "peekingHand": "Peeking at your hand",
+    "aimedCards": "{name}'s face-down hand"
   },
   "buttons": {
     "play": "Play",
     "draw": "Draw",
     "pass": "Pass",
     "aim": "Aim",
-    "aimReserved": "Aim (reserved)",
     "dobon": "↑ Dobon",
     "dobonHint": "Flick up",
     "dobonClosed": "Dobon",
@@ -71,9 +73,7 @@
   "toast": {
     "aimed": "{name} aimed!",
     "aimedYou": "Aimed",
-    "aimFailed": "Could not aim (total {total})",
-    "aimLost": "{name} is no longer aiming",
-    "stillAiming": "{name} still aiming"
+    "aimFailed": "Could not aim (total {total})"
   },
   "log": {
     "title": "Log",
@@ -206,5 +206,11 @@
         ]
       }
     ]
+  },
+  "telop": {
+    "pass": "Pass",
+    "stillAiming": "Still Aiming",
+    "aimLost": "Aim Lost",
+    "passAimLost": "Pass & Aim Lost"
   }
 }

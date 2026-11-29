@@ -5,6 +5,7 @@ import { getMessages } from '@dobon/i18n';
 import { Avatar } from '../components/Avatar';
 import { CardFace, CardSlot, CardStack } from '../components/CardFace';
 import { DebugPanel } from '../components/DebugPanel';
+import { FaceDownHand } from '../components/FaceDownHand';
 import { Hand } from '../components/Hand';
 import { LogPanel } from '../components/LogPanel';
 import { MainButton } from '../components/MainButton';
@@ -12,6 +13,7 @@ import { OpponentArea } from '../components/OpponentArea';
 import { ReasonToast } from '../components/ReasonToast';
 import { ResultFlash } from '../components/ResultFlash';
 import { SettingsMenu, type SettingsItem } from '../components/SettingsMenu';
+import { Telop } from '../components/Telop';
 import { Toasts } from '../components/Toasts';
 import { getHumanControls, type ButtonState, type UiReason } from '../game/controls';
 import { HUMAN } from '../game/GameRunner';
@@ -41,6 +43,8 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
   // 押せない理由。非活性のボタンをタップしたときだけ出す(spec 4-3、E-18)
   const [reason, setReason] = useState<{ id: number; text: string } | null>(null);
   const reasonId = useRef(0);
+  // 手札の確認:張っている間、伏せた手札をタップしている間だけ見られる(spec 5-5)
+  const [peeking, setPeeking] = useState(false);
 
   useEffect(() => {
     if (!reason) return;
@@ -48,12 +52,26 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
     return () => clearTimeout(timer);
   }, [reason, snapshot.speed]);
 
+  // 最長 PEEK_MAX_MS で、自動で伏せる(指を離さなくても)
+  useEffect(() => {
+    if (!peeking) return;
+    const timer = setTimeout(() => setPeeking(false), DEFAULT_PARAMS.PEEK_MAX_MS / snapshot.speed);
+    return () => clearTimeout(timer);
+  }, [peeking, snapshot.speed]);
+  // 自分のターンが来て手札が手元に戻る(または張りが外れる)ときは、確認は終わり
+  useEffect(() => {
+    if (!snapshot.humanHandHidden) setPeeking(false);
+  }, [snapshot.humanHandHidden]);
+
   const { state, stage, view } = snapshot;
   const hand = sortHand(state.hands[HUMAN]);
   const controls = getHumanControls(snapshot, hand, selected);
   const holding = selected && hand.some((c) => sameCard(c, selected)) && controls.canAct ? selected : null;
   const myTurn = state.currentPlayer === HUMAN;
   const finished = state.phase === 'finished';
+  // 張っていて、手札を場の近くに伏せているとき。確認中は、手元に戻して表向きで見せる(合計も出す。spec 5-5)
+  const handHidden = snapshot.humanHandHidden;
+  const handVisible = !handHidden || peeking;
 
   if (stage === 'ended' && state.result) {
     return (
@@ -117,12 +135,14 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
               aiming={state.aiming[player]}
               isDealer={state.startingPlayer === player}
               isTurn={turnOf(player)}
+              peeking={snapshot.cpuPeeking[player]}
               avatarOnTable={playedBy === player}
             />
           ))}
         </div>
 
         <div className="field">
+          <Telop telop={snapshot.telop} />
           <div className="field__deck">
             <CardStack count={state.stock.length} label={m.game.deckCounter} />
           </div>
@@ -140,11 +160,33 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
 
         <div className="mine">
           <div className="total-row">
-            <span className="total">
-              {m.game.total} <b>{handTotal(state.hands[HUMAN])}</b>
-            </span>
+            {handVisible && (
+              <span className="total">
+                {m.game.total} <b>{handTotal(state.hands[HUMAN])}</b>
+              </span>
+            )}
           </div>
-          <Hand hand={hand} states={controls.cardStates} onToggle={toggle} />
+          <div
+            className={`mine__hand${handHidden ? ' mine__hand--away' : ''}`}
+            aria-label={handHidden ? (peeking ? m.game.peekingHand : m.game.stashedHand) : undefined}
+            onPointerDown={(e) => {
+              if (!handHidden) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setPeeking(true);
+            }}
+            onPointerUp={() => setPeeking(false)}
+            onPointerCancel={() => setPeeking(false)}
+            onContextMenu={(e) => handHidden && e.preventDefault()}
+          >
+            {!handVisible ? (
+              <FaceDownHand count={hand.length} badge big label={m.game.stashedHand} />
+            ) : handHidden ? (
+              // 確認中:見るだけ(カードは選べない)
+              <Hand hand={hand} states={hand.map(() => 'selectable' as const)} onToggle={() => undefined} />
+            ) : (
+              <Hand hand={hand} states={controls.cardStates} onToggle={toggle} />
+            )}
+          </div>
         </div>
 
         <Toasts toasts={snapshot.toasts} />
@@ -161,6 +203,8 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
             onAim={() => runner.humanAim(holding)}
             onDobon={() => runner.humanDobon()}
             onBlocked={(code) => showReason(code, 'aim')}
+            fading={snapshot.dobonFading}
+            fadeMs={DEFAULT_PARAMS.DOBON_FADE_MS / snapshot.speed}
           />
           <ActionButton kind="play" state={controls.play} onPress={play} onBlocked={showReason} />
         </div>

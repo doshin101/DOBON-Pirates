@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getMessages } from '@dobon/i18n';
 import type { Card, GameEvent, GameState } from '@dobon/core';
-import { endLogText, logText, reasonText, toastText } from './text';
+import { endLogText, logText, reasonText, telopText, toastText } from './text';
 
 const m = getMessages();
 const card: Card = { suit: 'S', rank: 8 };
@@ -40,8 +40,15 @@ describe('知らせ(トースト)の文字', () => {
   });
   it('張れなかったときは合計を出す。解除と継続', () => {
     expect(toastText(m, { id: 1, kind: 'aimFailed', player: 0, total: 17 })).toBe('張れませんでした(合計17)');
-    expect(toastText(m, { id: 1, kind: 'aimLost', player: 3 })).toBe('トラキチ の張りが外れた');
-    expect(toastText(m, { id: 1, kind: 'stillAiming', player: 1 })).toBe('ワンダ 継続');
+  });
+});
+
+describe('テロップの文字(spec 5-3)', () => {
+  it('4種類。プレイヤー名は出さない', () => {
+    expect(telopText(m, 'pass')).toBe('Pass');
+    expect(telopText(m, 'stillAiming')).toBe('Still Aiming');
+    expect(telopText(m, 'aimLost')).toBe('Aim Lost');
+    expect(telopText(m, 'passAimLost')).toBe('Pass & Aim Lost');
   });
 });
 

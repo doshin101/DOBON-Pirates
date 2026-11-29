@@ -39,14 +39,16 @@
     "gauge": "張り受付時間の残り",
     "comment": "コメント欄",
     "cardBack": "裏向きのカード",
-    "topCard": "場札"
+    "topCard": "場札",
+    "stashedHand": "伏せた手札(押している間だけ見られます)",
+    "peekingHand": "手札の確認中",
+    "aimedCards": "{name}の伏せた手札"
   },
   "buttons": {
     "play": "プレイ",
     "draw": "ドロー",
     "pass": "パス",
     "aim": "張り",
-    "aimReserved": "張り(予約中)",
     "dobon": "↑ ドボン",
     "dobonHint": "上にフリック",
     "dobonClosed": "ドボン",
@@ -127,9 +129,7 @@
   "toast": {
     "aimed": "{name} が張った!",
     "aimedYou": "張りました",
-    "aimFailed": "張れませんでした(合計{total})",
-    "aimLost": "{name} の張りが外れた",
-    "stillAiming": "{name} 継続"
+    "aimFailed": "張れませんでした(合計{total})"
   },
   "flash": {
     "dobon": "ドボン!",
@@ -206,5 +206,11 @@
         ]
       }
     ]
+  },
+  "telop": {
+    "pass": "Pass",
+    "stillAiming": "Still Aiming",
+    "aimLost": "Aim Lost",
+    "passAimLost": "Pass & Aim Lost"
   }
 }

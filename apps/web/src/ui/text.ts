@@ -1,7 +1,7 @@
 import { format, type Messages } from '@dobon/i18n';
 import { handTotal, type Card, type GameEvent, type GameResult, type GameState, type PlayerId } from '@dobon/core';
 import type { UiReason } from '../game/controls';
-import type { Toast } from '../game/GameRunner';
+import type { TelopKind, Toast } from '../game/GameRunner';
 
 const PLAYER_KEYS = ['you', 'cpu1', 'cpu2', 'cpu3'] as const;
 
@@ -109,11 +109,12 @@ export function toastText(m: Messages, toast: Toast): string {
       return toast.player === 0 ? m.toast.aimedYou : format(m.toast.aimed, { name });
     case 'aimFailed':
       return format(m.toast.aimFailed, { total: toast.total ?? 0 });
-    case 'aimLost':
-      return format(m.toast.aimLost, { name });
-    case 'stillAiming':
-      return format(m.toast.stillAiming, { name });
   }
+}
+
+/** テロップの文字。プレイヤー名は出さない(spec 5-3) */
+export function telopText(m: Messages, kind: TelopKind): string {
+  return m.telop[kind];
 }
 
 export interface ResultTexts {
