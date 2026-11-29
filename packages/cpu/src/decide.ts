@@ -1,5 +1,5 @@
 import {
-  ARM_MAX_TOTAL,
+  AIM_MAX_TOTAL,
   handTotal,
   playableCards,
   type Action,
@@ -12,7 +12,7 @@ import {
 /** CPUが「いまやりたいこと」。いつ実行するか(待ち時間)は、呼ぶ側が決める */
 export type CpuDecision =
   | { readonly kind: 'none' }
-  | { readonly kind: 'arm' }
+  | { readonly kind: 'aim' }
   | { readonly kind: 'dobon' }
   | { readonly kind: 'play'; readonly card: Card }
   | { readonly kind: 'draw' }
@@ -34,12 +34,12 @@ export function decide(view: PlayerView, rng: Rng): CpuDecision {
   if (view.phase === 'finished') return NONE;
 
   const total = handTotal(view.hand);
-  const armed = view.armed[view.player];
+  const aiming = view.aiming[view.player];
 
   // ドボン(チョンボはしない:合計が一致しているときだけ)
   if (
     view.dobonWindowOpen &&
-    armed &&
+    aiming &&
     !view.declared &&
     view.topCardPlayedBy !== null &&
     view.topCardPlayedBy !== view.player &&
@@ -49,10 +49,10 @@ export function decide(view: PlayerView, rng: Rng): CpuDecision {
   }
 
   // 張り:開始時の受付、または自分のターンの④
-  const canArmNow =
-    view.phase === 'startWindow' || (view.phase === 'accept' && view.currentPlayer === view.player);
-  if (canArmNow) {
-    return !armed && total <= ARM_MAX_TOTAL ? { kind: 'arm' } : NONE;
+  const canAimNow =
+    view.phase === 'aimWindow' || (view.phase === 'accept' && view.currentPlayer === view.player);
+  if (canAimNow) {
+    return !aiming && total <= AIM_MAX_TOTAL ? { kind: 'aim' } : NONE;
   }
 
   // ターンの操作
@@ -75,8 +75,8 @@ function playRandom(playable: readonly Card[], rng: Rng): CpuDecision {
 /** 決めたことを、core に渡す操作に直す。何もしないときは null */
 export function toAction(decision: CpuDecision, player: PlayerId): Action | null {
   switch (decision.kind) {
-    case 'arm':
-      return { type: 'arm', player };
+    case 'aim':
+      return { type: 'aim', player };
     case 'dobon':
       return { type: 'dobon', player };
     case 'play':

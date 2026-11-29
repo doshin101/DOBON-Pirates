@@ -61,7 +61,7 @@ export function simulateGame(seed: number, options: SimulationOptions = {}): Sim
     const action = toAction(decide(getPlayerView(state, player), rng), player);
     if (action) apply(action);
   }
-  apply({ type: 'endStartWindow' });
+  apply({ type: 'endAimWindow' });
 
   while (state.phase !== 'finished') {
     if (++steps > maxSteps) throw new Error(`シード ${seed}: ${maxSteps} 回動いても終わらない`);

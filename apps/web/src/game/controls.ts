@@ -24,16 +24,16 @@ export interface ButtonState {
 export type CardState = 'selected' | 'selectable' | 'unplayable' | 'blocked';
 
 /**
- * メインボタン(張る / ドボン)の状態(wireframe.html の下の表)
- * - arm:「張る」。押せないときは理由つき
- * - armReserved:「張る(予約中)」。取り消せない
+ * メインボタン(張り / ドボン)の状態(wireframe.html の下の表)
+ * - aim:「張り」。押せないときは理由つき
+ * - aimReserved:「張り(予約中)」。取り消せない
  * - dobon:張っているとき。mode が
  *   ready=受付中で他の人のカード(上フリックで宣言できる)/ closed=受付の時間外(フリックしても無効)/
- *   notTarget=最初の場札か自分のカード(受け付けない)/ judging=宣言ずみ(判定待ち)
+ *   notTarget=初期札か自分のカード(受け付けない)/ judging=宣言ずみ(判定待ち)
  */
 export type MainState =
-  | { readonly kind: 'arm'; readonly enabled: boolean; readonly reason: ActionErrorCode | null }
-  | { readonly kind: 'armReserved' }
+  | { readonly kind: 'aim'; readonly enabled: boolean; readonly reason: ActionErrorCode | null }
+  | { readonly kind: 'aimReserved' }
   | { readonly kind: 'dobon'; readonly mode: 'ready' | 'closed' | 'notTarget' | 'judging' };
 
 export interface HumanControls {
@@ -92,29 +92,29 @@ export function getHumanControls(
     play: playNow,
     draw: gate(options.draw),
     pass: gate(options.pass),
-    main: getMainState(snapshot, options.arm, options.dobon, myTurn),
+    main: getMainState(snapshot, options.aim, options.dobon, myTurn),
     cardStates,
   };
 }
 
-function getMainState(snapshot: Snapshot, armCheck: Check, dobonCheck: Check, myTurn: boolean): MainState {
+function getMainState(snapshot: Snapshot, aimCheck: Check, dobonCheck: Check, myTurn: boolean): MainState {
   const { state, stage } = snapshot;
   const over = stage === 'flash' || stage === 'ended' || state.phase === 'finished';
 
-  if (state.armed[HUMAN]) {
+  if (state.aiming[HUMAN]) {
     if (state.declarations.includes(HUMAN) && !over) return { kind: 'dobon', mode: 'judging' };
     if (over) return { kind: 'dobon', mode: 'closed' };
-    if (!dobonCheck.ok) return { kind: 'dobon', mode: 'notTarget' }; // 最初の場札 / 自分のカード
+    if (!dobonCheck.ok) return { kind: 'dobon', mode: 'notTarget' }; // 初期札 / 自分のカード
     return { kind: 'dobon', mode: state.dobonWindowOpen ? 'ready' : 'closed' };
   }
-  if (state.provisionalArm[HUMAN]) return { kind: 'armReserved' };
+  if (state.provisionalAim[HUMAN]) return { kind: 'aimReserved' };
 
   // 張れるのは、開始時の受付中と、自分のターンの②③④(①は表示だけ)
-  const canArmNow = stage === 'startWindow' || (myTurn && (stage === 'action' || stage === 'accept'));
-  if (!canArmNow) {
-    return { kind: 'arm', enabled: false, reason: myTurn || over || stage === 'grace' ? null : 'notYourTurn' };
+  const canAimNow = stage === 'aimWindow' || (myTurn && (stage === 'action' || stage === 'accept'));
+  if (!canAimNow) {
+    return { kind: 'aim', enabled: false, reason: myTurn || over || stage === 'grace' ? null : 'notYourTurn' };
   }
-  return armCheck.ok
-    ? { kind: 'arm', enabled: true, reason: null }
-    : { kind: 'arm', enabled: false, reason: armCheck.reason };
+  return aimCheck.ok
+    ? { kind: 'aim', enabled: true, reason: null }
+    : { kind: 'aim', enabled: false, reason: aimCheck.reason };
 }

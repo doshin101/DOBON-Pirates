@@ -13,20 +13,20 @@ export function cardLabel(m: Messages, card: Card): string {
   return `${m.cards.suits[card.suit]}${m.cards.ranks[card.rank]}`;
 }
 
-export type ButtonKind = 'play' | 'draw' | 'pass' | 'arm';
+export type ButtonKind = 'play' | 'draw' | 'pass' | 'aim';
 
 /** 押せない理由の文字(理由がない・文字がないときは空) */
 export function reasonText(m: Messages, code: ActionErrorCode | null, button: ButtonKind): string {
   switch (code) {
     case 'notYourTurn':
-      return button === 'arm' ? m.reasons.armOnlyOwnTurn : m.reasons.notYourTurn;
+      return button === 'aim' ? m.reasons.aimOnlyOwnTurn : m.reasons.notYourTurn;
     case 'mustDrawFirst':
     case 'noPlayableCard':
     case 'hasPlayableCard':
     case 'alreadyDrew':
     case 'drawFirst':
     case 'totalTooHigh':
-    case 'alreadyArmed':
+    case 'alreadyAiming':
     case 'resolutionPending':
       return m.reasons[code];
     default:
@@ -50,12 +50,12 @@ export function logText(m: Messages, event: GameEvent): string | null {
         : format(m.log.drew, { name: playerName(m, event.player) });
     case 'passed':
       return format(m.log.passed, { name: playerName(m, event.player) });
-    case 'armed':
-      return format(m.log.armed, { name: playerName(m, event.player) });
-    case 'armFailed':
-      return format(m.log.armFailed, { name: playerName(m, event.player), total: event.handTotal });
-    case 'disarmed':
-      return format(m.log.disarmed, { name: playerName(m, event.player) });
+    case 'aimed':
+      return format(m.log.aimed, { name: playerName(m, event.player) });
+    case 'aimFailed':
+      return format(m.log.aimFailed, { name: playerName(m, event.player), total: event.handTotal });
+    case 'aimLost':
+      return format(m.log.aimLost, { name: playerName(m, event.player) });
     case 'dobonDeclared':
       // 判定までは、誰が宣言したかを他の人に見せない(自分の宣言だけ出す)
       return event.player === 0
@@ -93,14 +93,14 @@ export function joinNames(m: Messages, players: readonly PlayerId[]): string {
 export function toastText(m: Messages, toast: Toast): string {
   const name = playerName(m, toast.player);
   switch (toast.kind) {
-    case 'armed':
-      return toast.player === 0 ? m.toast.armedYou : format(m.toast.armed, { name });
-    case 'armFailed':
-      return format(m.toast.armFailed, { total: toast.total ?? 0 });
-    case 'disarmed':
-      return format(m.toast.disarmed, { name });
-    case 'stillArmed':
-      return format(m.toast.stillArmed, { name });
+    case 'aimed':
+      return toast.player === 0 ? m.toast.aimedYou : format(m.toast.aimed, { name });
+    case 'aimFailed':
+      return format(m.toast.aimFailed, { total: toast.total ?? 0 });
+    case 'aimLost':
+      return format(m.toast.aimLost, { name });
+    case 'stillAiming':
+      return format(m.toast.stillAiming, { name });
   }
 }
 

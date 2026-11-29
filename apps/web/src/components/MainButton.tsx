@@ -6,37 +6,37 @@ import { reasonText } from '../ui/text';
 
 interface Props {
   state: MainState;
-  /** 「張る」をタップしたとき */
-  onArm: () => void;
+  /** 「張り」をタップしたとき */
+  onAim: () => void;
   /** ドボンが上にフリックされたとき(指を離すのを待たずに呼ぶ) */
   onDobon: () => void;
 }
 
 /**
- * メインボタン(張る / ドボン)。張っていないときは「張る」、張ったあとは「ドボン」に変わる。
+ * メインボタン(張り / ドボン)。張っていないときは「張り」、張ったあとは「ドボン」に変わる。
  * ドボンは、ボタンに触れた指(マウス)を上に約48px動かした時点で発火する。タップだけでは発火しない。
  */
-export function MainButton({ state, onArm, onDobon }: Props) {
+export function MainButton({ state, onAim, onDobon }: Props) {
   const m = getMessages();
   const tracker = useRef(new FlickTracker());
 
-  if (state.kind === 'arm') {
+  if (state.kind === 'aim') {
     return (
       <div className="control">
-        <button type="button" className={`main${state.enabled ? '' : ' main--off'}`} disabled={!state.enabled} onClick={onArm}>
-          {m.buttons.arm}
-          {state.enabled && <small>{m.buttons.armHint}</small>}
+        <button type="button" className={`main${state.enabled ? '' : ' main--off'}`} disabled={!state.enabled} onClick={onAim}>
+          {m.buttons.aim}
+          {state.enabled && <small>{m.buttons.aimHint}</small>}
         </button>
-        <div className="reason">{state.enabled ? '' : reasonText(m, state.reason, 'arm')}</div>
+        <div className="reason">{state.enabled ? '' : reasonText(m, state.reason, 'aim')}</div>
       </div>
     );
   }
 
-  if (state.kind === 'armReserved') {
+  if (state.kind === 'aimReserved') {
     return (
       <div className="control">
         <button type="button" className="main main--off" disabled>
-          {m.buttons.armReserved}
+          {m.buttons.aimReserved}
         </button>
         <div className="reason" />
       </div>

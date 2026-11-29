@@ -1,6 +1,6 @@
 import { createDeck, handTotal, isPlayable, sameCard } from './cards';
 import {
-  checkArm,
+  checkAim,
   checkDobon,
   checkDraw,
   checkPass,
@@ -8,7 +8,7 @@ import {
 } from './checks';
 import { shuffle, type Rng } from './rng';
 import {
-  ARM_MAX_TOTAL,
+  AIM_MAX_TOTAL,
   PLAYER_COUNT,
   START_HAND_SIZE,
   nextPlayer,
@@ -26,7 +26,7 @@ import {
 
 /**
  * ゲームを始める(配る)。
- * 親を決めて、シャッフルし、親から時計回りに3枚ずつ配り、山札の一番上を最初の場札にする。
+ * 親を決めて、シャッフルし、親から時計回りに3枚ずつ配り、山札の一番上を初期札にする。
  * 乱数は外から渡す(同じシードの乱数なら、同じ配りになる)。
  */
 export function createGame(rng: Rng): { state: GameState; events: GameEvent[] } {
@@ -51,10 +51,10 @@ export function createGame(rng: Rng): { state: GameState; events: GameEvent[] } 
     topCardPlayedBy: null,
     startingPlayer,
     currentPlayer: startingPlayer,
-    phase: 'startWindow',
-    armed: [false, false, false, false],
-    provisionalArm: [false, false, false, false],
-    armedAtTurnStart: false,
+    phase: 'aimWindow',
+    aiming: [false, false, false, false],
+    provisionalAim: [false, false, false, false],
+    aimingAtTurnStart: false,
     dobonWindowOpen: false,
     declarations: [],
     turnCount: 0,
@@ -69,8 +69,8 @@ export function createGame(rng: Rng): { state: GameState; events: GameEvent[] } 
  */
 export function applyAction(state: GameState, action: Action): ApplyResult {
   switch (action.type) {
-    case 'arm':
-      return applyArm(state, action.player);
+    case 'aim':
+      return applyAim(state, action.player);
     case 'play':
       return applyPlay(state, action.player, action.card);
     case 'draw':
@@ -79,8 +79,8 @@ export function applyAction(state: GameState, action: Action): ApplyResult {
       return applyPass(state, action.player);
     case 'dobon':
       return applyDobon(state, action.player);
-    case 'endStartWindow':
-      return applyEndStartWindow(state);
+    case 'endAimWindow':
+      return applyEndAimWindow(state);
     case 'endTurn':
       return applyEndTurn(state);
     case 'resolve':
@@ -123,18 +123,18 @@ function closeWindow(state: GameState, events: GameEvent[]): GameState {
  */
 function completeAction(state: GameState, player: PlayerId, events: GameEvent[]): GameState {
   const total = handTotal(state.hands[player]);
-  if (state.provisionalArm[player]) {
-    const provisionalArm = setQuad(state.provisionalArm, player, false);
-    if (total <= ARM_MAX_TOTAL) {
-      events.push({ type: 'armed', player, source: 'provisional' });
-      return { ...state, provisionalArm, armed: setQuad(state.armed, player, true) };
+  if (state.provisionalAim[player]) {
+    const provisionalAim = setQuad(state.provisionalAim, player, false);
+    if (total <= AIM_MAX_TOTAL) {
+      events.push({ type: 'aimed', player, source: 'provisional' });
+      return { ...state, provisionalAim, aiming: setQuad(state.aiming, player, true) };
     }
-    events.push({ type: 'armFailed', player, handTotal: total });
-    return { ...state, provisionalArm };
+    events.push({ type: 'aimFailed', player, handTotal: total });
+    return { ...state, provisionalAim };
   }
-  if (state.armed[player] && total > ARM_MAX_TOTAL) {
-    events.push({ type: 'disarmed', player, handTotal: total });
-    return { ...state, armed: setQuad(state.armed, player, false) };
+  if (state.aiming[player] && total > AIM_MAX_TOTAL) {
+    events.push({ type: 'aimLost', player, handTotal: total });
+    return { ...state, aiming: setQuad(state.aiming, player, false) };
   }
   return state;
 }
@@ -148,7 +148,7 @@ function judge(state: GameState): GameResult | null {
   const playedBy = state.topCardPlayedBy;
   if (playedBy === null || state.declarations.length === 0) return null;
   const valid = state.declarations.filter(
-    (p) => state.armed[p] && handTotal(state.hands[p]) === state.topCard.rank,
+    (p) => state.aiming[p] && handTotal(state.hands[p]) === state.topCard.rank,
   );
   if (valid.length > 0) {
     const distance = (p: PlayerId): number => (p - playedBy + PLAYER_COUNT) % PLAYER_COUNT;
@@ -160,25 +160,25 @@ function judge(state: GameState): GameResult | null {
 
 // ---- 操作ごとの処理 ----
 
-function applyArm(state: GameState, player: PlayerId): ApplyResult {
-  const check = checkArm(state, player);
+function applyAim(state: GameState, player: PlayerId): ApplyResult {
+  const check = checkAim(state, player);
   if (!check.ok) return fail(state, check.reason);
 
-  if (state.phase === 'startWindow') {
+  if (state.phase === 'aimWindow') {
     // 初張り:押した時点の合計で確定
-    return succeed({ ...state, armed: setQuad(state.armed, player, true) }, [
-      { type: 'armed', player, source: 'first' },
+    return succeed({ ...state, aiming: setQuad(state.aiming, player, true) }, [
+      { type: 'aimed', player, source: 'first' },
     ]);
   }
   if (state.phase === 'accept') {
     // ④:押した時点の合計で確定
-    return succeed({ ...state, armed: setQuad(state.armed, player, true) }, [
-      { type: 'armed', player, source: 'immediate' },
+    return succeed({ ...state, aiming: setQuad(state.aiming, player, true) }, [
+      { type: 'aimed', player, source: 'immediate' },
     ]);
   }
   // ②③:仮押し(確定は操作完了の時点)
-  return succeed({ ...state, provisionalArm: setQuad(state.provisionalArm, player, true) }, [
-    { type: 'armPressed', player },
+  return succeed({ ...state, provisionalAim: setQuad(state.provisionalAim, player, true) }, [
+    { type: 'aimPressed', player },
   ]);
 }
 
@@ -259,17 +259,17 @@ function applyDobon(state: GameState, player: PlayerId): ApplyResult {
   ]);
 }
 
-function applyEndStartWindow(state: GameState): ApplyResult {
-  if (state.phase !== 'startWindow') return fail(state, 'wrongPhase');
+function applyEndAimWindow(state: GameState): ApplyResult {
+  if (state.phase !== 'aimWindow') return fail(state, 'wrongPhase');
   const player = state.currentPlayer;
   return succeed(
     {
       ...state,
       phase: 'awaitAction',
-      armedAtTurnStart: state.armed[player],
+      aimingAtTurnStart: state.aiming[player],
       turnCount: 1,
     },
-    [{ type: 'startWindowEnded' }, { type: 'turnStarted', player }],
+    [{ type: 'aimWindowEnded' }, { type: 'turnStarted', player }],
   );
 }
 
@@ -278,8 +278,8 @@ function applyEndTurn(state: GameState): ApplyResult {
   const events: GameEvent[] = [];
   const ended = state.currentPlayer;
   // 継続:張った状態でターンを始め、ターンの終了でも張っている
-  if (state.armedAtTurnStart && state.armed[ended]) {
-    events.push({ type: 'stillArmed', player: ended });
+  if (state.aimingAtTurnStart && state.aiming[ended]) {
+    events.push({ type: 'stillAiming', player: ended });
   }
   const player = nextPlayer(ended);
   events.push({ type: 'turnStarted', player });
@@ -288,7 +288,7 @@ function applyEndTurn(state: GameState): ApplyResult {
       ...state,
       currentPlayer: player,
       phase: 'awaitAction',
-      armedAtTurnStart: state.armed[player],
+      aimingAtTurnStart: state.aiming[player],
       turnCount: state.turnCount + 1,
     },
     events,

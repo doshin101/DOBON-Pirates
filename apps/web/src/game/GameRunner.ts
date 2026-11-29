@@ -32,7 +32,7 @@ export const browserScheduler: Scheduler = {
 
 /**
  * 画面から見た進み具合(spec 4-1、4-2、6-3)。
- * - startWindow:開始時の受付(カウントダウン。初張りができる)
+ * - aimWindow:開始時の受付(カウントダウン。初張りができる)
  * - turnStart:①「○○の番」の表示中(操作はできない)
  * - action:②③ 操作待機・操作中(人間は時間無制限。CPUは少し待って操作する)
  * - accept:④ 操作完了の直後(プレイなら ACCEPT_MIN_MS、パスなら PASS_PAUSE_MS)
@@ -41,7 +41,7 @@ export const browserScheduler: Scheduler = {
  * - ended:結果画面
  */
 export type Stage =
-  | 'startWindow'
+  | 'aimWindow'
   | 'turnStart'
   | 'action'
   | 'accept'
@@ -57,7 +57,7 @@ export interface LogEntry {
 /** 画面に少しだけ出す知らせ(「○○が張った!」「○○ 継続」など) */
 export interface Toast {
   readonly id: number;
-  readonly kind: 'armed' | 'armFailed' | 'disarmed' | 'stillArmed';
+  readonly kind: 'aimed' | 'aimFailed' | 'aimLost' | 'stillAiming';
   readonly player: PlayerId;
   /** 張れなかったときの合計 */
   readonly total?: number;
@@ -106,7 +106,7 @@ export class GameRunner {
   private readonly timingRng: Rng;
 
   private state: GameState;
-  private stage: Stage = 'startWindow';
+  private stage: Stage = 'aimWindow';
   private log: LogEntry[] = [];
   private toasts: Toast[] = [];
   private countdown: number | null;
@@ -133,7 +133,7 @@ export class GameRunner {
     this.timingRng = createRng(options.seed ^ 0x9e3779b9);
     const created = createGame(this.rng);
     this.state = created.state;
-    this.countdown = Math.ceil(this.params.START_WINDOW_MS / 1000);
+    this.countdown = Math.ceil(this.params.AIM_WINDOW_MS / 1000);
     this.record(created.events);
     this.snapshot = this.makeSnapshot();
   }
@@ -179,20 +179,20 @@ export class GameRunner {
     return this.humanAct({ type: 'pass', player: HUMAN });
   }
 
-  /** 張るボタン。開始時の受付、または自分のターンの②③④のとき(②③は仮押し) */
-  humanArm(): boolean {
+  /** 張りボタン。開始時の受付、または自分のターンの②③④のとき(②③は仮押し) */
+  humanAim(): boolean {
     if (!this.running) return false;
     const myTurn = this.state.currentPlayer === HUMAN;
     const allowed =
-      this.stage === 'startWindow' || (myTurn && (this.stage === 'action' || this.stage === 'accept'));
+      this.stage === 'aimWindow' || (myTurn && (this.stage === 'action' || this.stage === 'accept'));
     if (!allowed) return false;
-    return this.apply({ type: 'arm', player: HUMAN }) !== null;
+    return this.apply({ type: 'aim', player: HUMAN }) !== null;
   }
 
   /** ドボンの宣言(上フリック)。宣言を受け付けたら true */
   humanDobon(): boolean {
     if (!this.running) return false;
-    if (this.stage === 'startWindow' || this.stage === 'flash' || this.stage === 'ended') return false;
+    if (this.stage === 'aimWindow' || this.stage === 'flash' || this.stage === 'ended') return false;
     const events = this.apply({ type: 'dobon', player: HUMAN });
     return events !== null && events.some((e) => e.type === 'dobonDeclared');
   }
@@ -223,21 +223,21 @@ export class GameRunner {
     let declared = false;
     for (const event of events) {
       switch (event.type) {
-        case 'armed':
-          this.addToast({ kind: 'armed', player: event.player }, this.params.TOAST_MS);
-          if (event.source === 'first' && this.stage === 'startWindow') this.extendStartWindow();
+        case 'aimed':
+          this.addToast({ kind: 'aimed', player: event.player }, this.params.REASON_TOAST_MS);
+          if (event.source === 'first' && this.stage === 'aimWindow') this.extendAimWindow();
           break;
-        case 'armFailed':
+        case 'aimFailed':
           this.addToast(
-            { kind: 'armFailed', player: event.player, total: event.handTotal },
-            this.params.TOAST_MS,
+            { kind: 'aimFailed', player: event.player, total: event.handTotal },
+            this.params.REASON_TOAST_MS,
           );
           break;
-        case 'disarmed':
-          this.addToast({ kind: 'disarmed', player: event.player }, this.params.TOAST_MS);
+        case 'aimLost':
+          this.addToast({ kind: 'aimLost', player: event.player }, this.params.REASON_TOAST_MS);
           break;
-        case 'stillArmed':
-          this.addToast({ kind: 'stillArmed', player: event.player }, this.params.STILL_ARMED_TOAST_MS);
+        case 'stillAiming':
+          this.addToast({ kind: 'stillAiming', player: event.player }, this.params.STILL_AIMING_TOAST_MS);
           break;
         case 'dobonDeclared':
           declared = true;
@@ -264,8 +264,8 @@ export class GameRunner {
       // CPUは、操作完了の直後(④の始め)に、張れるなら必ず張る(spec 7節)
       if (mover !== HUMAN) {
         const decision = decide(getPlayerView(this.state, mover), this.rng);
-        const arm = toAction(decision, mover);
-        if (arm?.type === 'arm') this.apply(arm);
+        const aim = toAction(decision, mover);
+        if (aim?.type === 'aim') this.apply(aim);
       }
       if (action.type === 'play') this.scheduleCpuDobons(mover);
     } else {
@@ -282,8 +282,8 @@ export class GameRunner {
     this.clear('flow');
     if (!this.running) return;
     switch (this.stage) {
-      case 'startWindow':
-        this.resumeStartWindow();
+      case 'aimWindow':
+        this.resumeAimWindow();
         break;
       case 'turnStart':
         this.later('flow', this.params.TURN_START_MS, () => {
@@ -335,29 +335,29 @@ export class GameRunner {
 
   // ---- 開始時の受付 ----
 
-  private resumeStartWindow(): void {
-    if (this.deadline === null) this.deadline = this.scheduler.now() + this.params.START_WINDOW_MS / this.speed;
-    // CPUは、合計が13以下なら必ず初張りする(配られてから CPU_FIRST_ARM_DELAY_MS のあと)
+  private resumeAimWindow(): void {
+    if (this.deadline === null) this.deadline = this.scheduler.now() + this.params.AIM_WINDOW_MS / this.speed;
+    // CPUは、合計が13以下なら必ず初張りする(配られてから CPU_FIRST_AIM_DELAY_MS のあと)
     this.clear('cpu');
     for (const player of PLAYER_IDS) {
       if (player === HUMAN) continue;
-      if (decide(getPlayerView(this.state, player), this.rng).kind !== 'arm') continue;
-      this.later('cpu', this.pick(this.params.CPU_FIRST_ARM_DELAY_MS), () => {
-        if (this.stage === 'startWindow') this.apply({ type: 'arm', player });
+      if (decide(getPlayerView(this.state, player), this.rng).kind !== 'aim') continue;
+      this.later('cpu', this.pick(this.params.CPU_FIRST_AIM_DELAY_MS), () => {
+        if (this.stage === 'aimWindow') this.apply({ type: 'aim', player });
       });
     }
-    this.scheduleStartWindowTimers();
+    this.scheduleAimWindowTimers();
   }
 
   /** 開始時の受付の終わりと、カウントダウンの更新 */
-  private scheduleStartWindowTimers(): void {
+  private scheduleAimWindowTimers(): void {
     this.updateCountdown();
-    this.later('flow', this.remainingGameMs(), () => this.endStartWindow());
+    this.later('flow', this.remainingGameMs(), () => this.endAimWindow());
     this.later('flow', TICK_MS * this.speed, () => this.tick());
   }
 
   private tick(): void {
-    if (this.stage !== 'startWindow') return;
+    if (this.stage !== 'aimWindow') return;
     this.updateCountdown();
     this.later('flow', TICK_MS * this.speed, () => this.tick());
   }
@@ -375,17 +375,17 @@ export class GameRunner {
     }
   }
 
-  /** 誰かが初張りしたとき、残りが FIRST_ARM_GRACE_MS より短ければ、そこまで延ばす(spec 4-1) */
-  private extendStartWindow(): void {
+  /** 誰かが初張りしたとき、残りが FIRST_AIM_GRACE_MS より短ければ、そこまで延ばす(spec 4-1) */
+  private extendAimWindow(): void {
     if (this.deadline === null) return;
-    if (this.remainingGameMs() >= this.params.FIRST_ARM_GRACE_MS) return;
-    this.deadline = this.scheduler.now() + this.params.FIRST_ARM_GRACE_MS / this.speed;
+    if (this.remainingGameMs() >= this.params.FIRST_AIM_GRACE_MS) return;
+    this.deadline = this.scheduler.now() + this.params.FIRST_AIM_GRACE_MS / this.speed;
     this.clear('flow');
-    this.scheduleStartWindowTimers();
+    this.scheduleAimWindowTimers();
   }
 
-  private endStartWindow(): void {
-    if (this.apply({ type: 'endStartWindow' }) === null) return;
+  private endAimWindow(): void {
+    if (this.apply({ type: 'endAimWindow' }) === null) return;
     this.deadline = null;
     this.countdown = null;
     this.stage = 'turnStart';
@@ -465,7 +465,7 @@ export class GameRunner {
       stage: this.stage,
       log: this.log,
       toasts: this.toasts,
-      countdown: this.stage === 'startWindow' ? this.countdown : null,
+      countdown: this.stage === 'aimWindow' ? this.countdown : null,
       seed: this.seed,
       speed: this.speed,
     };

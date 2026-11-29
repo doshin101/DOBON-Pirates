@@ -19,8 +19,8 @@ describe('ログの文字', () => {
   });
   it('プレイ・張り・解除は、誰が何をしたかが分かる', () => {
     expect(logText(m, { type: 'played', player: 3, card })).toBe('CPU 3(右) が ♠8 をプレイ');
-    expect(logText(m, { type: 'armed', player: 2, source: 'first' })).toBe('CPU 2(上) が張った');
-    expect(logText(m, { type: 'disarmed', player: 1, handTotal: 15 })).toBe('CPU 1(左) の張りが外れた');
+    expect(logText(m, { type: 'aimed', player: 2, source: 'first' })).toBe('CPU 2(上) が張った');
+    expect(logText(m, { type: 'aimLost', player: 1, handTotal: 15 })).toBe('CPU 1(左) の張りが外れた');
   });
   it('終わったあとに、結果の行が出る(宣言した人もここで分かる)', () => {
     const state = {
@@ -35,21 +35,21 @@ describe('ログの文字', () => {
 
 describe('知らせ(トースト)の文字', () => {
   it('自分が張ったら「張りました」、他の人なら「○○が張った!」', () => {
-    expect(toastText(m, { id: 1, kind: 'armed', player: 0 })).toBe('張りました');
-    expect(toastText(m, { id: 1, kind: 'armed', player: 2 })).toBe('CPU 2(上) が張った!');
+    expect(toastText(m, { id: 1, kind: 'aimed', player: 0 })).toBe('張りました');
+    expect(toastText(m, { id: 1, kind: 'aimed', player: 2 })).toBe('CPU 2(上) が張った!');
   });
   it('張れなかったときは合計を出す。解除と継続', () => {
-    expect(toastText(m, { id: 1, kind: 'armFailed', player: 0, total: 17 })).toBe('張れませんでした(合計17)');
-    expect(toastText(m, { id: 1, kind: 'disarmed', player: 3 })).toBe('CPU 3(右) の張りが外れた');
-    expect(toastText(m, { id: 1, kind: 'stillArmed', player: 1 })).toBe('CPU 1(左) 継続');
+    expect(toastText(m, { id: 1, kind: 'aimFailed', player: 0, total: 17 })).toBe('張れませんでした(合計17)');
+    expect(toastText(m, { id: 1, kind: 'aimLost', player: 3 })).toBe('CPU 3(右) の張りが外れた');
+    expect(toastText(m, { id: 1, kind: 'stillAiming', player: 1 })).toBe('CPU 1(左) 継続');
   });
 });
 
 describe('押せない理由の文字', () => {
-  it('張るボタンの「自分の番ではありません」は「自分のターンのみ」になる', () => {
+  it('張りボタンの「自分の番ではありません」は「自分のターンのみ」になる', () => {
     expect(reasonText(m, 'notYourTurn', 'play')).toBe('自分の番ではありません');
-    expect(reasonText(m, 'notYourTurn', 'arm')).toBe('自分のターンのみ');
-    expect(reasonText(m, 'totalTooHigh', 'arm')).toBe('合計が14以上');
+    expect(reasonText(m, 'notYourTurn', 'aim')).toBe('自分のターンのみ');
+    expect(reasonText(m, 'totalTooHigh', 'aim')).toBe('合計が14以上');
     expect(reasonText(m, 'resolutionPending', 'draw')).toBe('判定中');
     expect(reasonText(m, null, 'draw')).toBe('');
   });

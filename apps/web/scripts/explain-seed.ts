@@ -11,7 +11,7 @@ for (const seed of seeds.map(Number)) {
   const game = playWithPolicy(seed, policy);
   const hands = [0, 1, 2, 3].map((p) => `${playerName(m, p as 0)}[${dealt.hands[p as 0].map((c) => cardLabel(m, c)).join(' ')}]=${handTotal(dealt.hands[p as 0])}`);
   console.log(`\n=== シード ${seed} / ${policy} / ${game.turns}ターン ===`);
-  console.log('親:', playerName(m, dealt.startingPlayer), '/ 最初の場札:', cardLabel(m, dealt.topCard));
+  console.log('親:', playerName(m, dealt.startingPlayer), '/ 初期札:', cardLabel(m, dealt.topCard));
   console.log('配り:', hands.join('  '));
   for (const e of game.events) {
     const t = logText(m, e);

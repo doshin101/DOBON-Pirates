@@ -32,10 +32,10 @@ for (const r of dobon) {
   }
 }
 
-const firstArmGames = count((r) => r.events.some((e) => e.type === 'armed' && e.source === 'first'));
-const firstArms = results.flatMap((r) => r.events.filter((e) => e.type === 'armed' && e.source === 'first'));
-const disarms = results.flatMap((r) => r.events.filter((e) => e.type === 'disarmed'));
-const stillArmed = results.flatMap((r) => r.events.filter((e) => e.type === 'stillArmed'));
+const firstAimGames = count((r) => r.events.some((e) => e.type === 'aimed' && e.source === 'first'));
+const firstAims = results.flatMap((r) => r.events.filter((e) => e.type === 'aimed' && e.source === 'first'));
+const aimLosts = results.flatMap((r) => r.events.filter((e) => e.type === 'aimLost'));
+const stillAiming = results.flatMap((r) => r.events.filter((e) => e.type === 'stillAiming'));
 const dobonTurns = dobon.map((r) => r.turns);
 const noContestTurns = noContest.map((r) => r.turns);
 
@@ -97,10 +97,10 @@ ${histogramRows}
 
 | 項目 | 値 |
 |---|---|
-| 初張りが1人以上いたゲーム | ${firstArmGames} / ${GAMES}(${pct(firstArmGames)}) |
-| 1ゲームあたりの初張りの人数(平均) | ${(firstArms.length / GAMES).toFixed(2)} |
-| 自動解除(合計14以上)が起きた回数 | ${disarms.length}(1ゲームあたり ${(disarms.length / GAMES).toFixed(2)}) |
-| 継続(still armed)が起きた回数 | ${stillArmed.length}(1ゲームあたり ${(stillArmed.length / GAMES).toFixed(2)}) |
+| 初張りが1人以上いたゲーム | ${firstAimGames} / ${GAMES}(${pct(firstAimGames)}) |
+| 1ゲームあたりの初張りの人数(平均) | ${(firstAims.length / GAMES).toFixed(2)} |
+| 自動解除(合計14以上)が起きた回数 | ${aimLosts.length}(1ゲームあたり ${(aimLosts.length / GAMES).toFixed(2)}) |
+| 継続(still aiming)が起きた回数 | ${stillAiming.length}(1ゲームあたり ${(stillAiming.length / GAMES).toFixed(2)}) |
 
 ## 5. 席ごとの勝ち・負け(ドボンで終わった ${dobon.length} ゲームのうち)
 

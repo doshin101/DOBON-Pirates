@@ -26,9 +26,9 @@ function state(overrides: Partial<GameState> = {}): GameState {
     startingPlayer: 0,
     currentPlayer: 0,
     phase: 'awaitAction',
-    armed: [false, false, false, false],
-    provisionalArm: [false, false, false, false],
-    armedAtTurnStart: false,
+    aiming: [false, false, false, false],
+    provisionalAim: [false, false, false, false],
+    aimingAtTurnStart: false,
     dobonWindowOpen: false,
     declarations: [],
     turnCount: 1,
@@ -42,23 +42,23 @@ const decideFor = (s: GameState, player: PlayerId, seed = 1) =>
 
 describe('CPUの張り', () => {
   it('開始時:合計13以下なら、必ず初張りする', () => {
-    const s = state({ phase: 'startWindow', topCardPlayedBy: null });
-    expect(decideFor(s, 1)).toEqual({ kind: 'arm' });
+    const s = state({ phase: 'aimWindow', topCardPlayedBy: null });
+    expect(decideFor(s, 1)).toEqual({ kind: 'aim' });
   });
   it('開始時:合計14以上なら、張らない', () => {
     const s = state({
-      phase: 'startWindow',
+      phase: 'aimWindow',
       topCardPlayedBy: null,
       hands: [hand('C4'), hand('D8', 'C9'), hand('C4'), hand('C4')],
     });
     expect(decideFor(s, 1)).toEqual({ kind: 'none' });
   });
   it('開始時:すでに張っているなら、何もしない', () => {
-    const s = state({ phase: 'startWindow', topCardPlayedBy: null, armed: [false, true, false, false] });
+    const s = state({ phase: 'aimWindow', topCardPlayedBy: null, aiming: [false, true, false, false] });
     expect(decideFor(s, 1)).toEqual({ kind: 'none' });
   });
   it('自分のターンの④:張っておらず合計13以下なら、張る', () => {
-    expect(decideFor(state({ phase: 'accept' }), 0)).toEqual({ kind: 'arm' });
+    expect(decideFor(state({ phase: 'accept' }), 0)).toEqual({ kind: 'aim' });
   });
   it('自分のターンの④:合計14以上なら、張らない', () => {
     const s = state({ phase: 'accept', hands: [hand('SK', 'S2'), hand('C4'), hand('C4'), hand('C4')] });
@@ -76,7 +76,7 @@ describe('CPUのドボン', () => {
       currentPlayer: 0,
       topCardPlayedBy: 0,
       dobonWindowOpen: true,
-      armed: [false, true, false, false],
+      aiming: [false, true, false, false],
       ...overrides,
     });
   it('張っていて、合計が場札の数字と一致 → 必ずドボンする', () => {
@@ -87,13 +87,13 @@ describe('CPUのドボン', () => {
     expect(decideFor(s, 1)).toEqual({ kind: 'none' });
   });
   it('張っていなければ、ドボンしない', () => {
-    expect(decideFor(open({ armed: [false, false, false, false] }), 1)).toEqual({ kind: 'none' });
+    expect(decideFor(open({ aiming: [false, false, false, false] }), 1)).toEqual({ kind: 'none' });
   });
   it('受付の時間外は、ドボンしない', () => {
     expect(decideFor(open({ dobonWindowOpen: false }), 1)).toEqual({ kind: 'none' });
   });
-  it('自分がプレイしたカードと、最初の場札には、ドボンしない', () => {
-    expect(decideFor(open({ topCardPlayedBy: 1, armed: [false, true, false, false] }), 1)).toEqual({
+  it('自分がプレイしたカードと、初期札には、ドボンしない', () => {
+    expect(decideFor(open({ topCardPlayedBy: 1, aiming: [false, true, false, false] }), 1)).toEqual({
       kind: 'none',
     });
     expect(decideFor(open({ topCardPlayedBy: null }), 1)).toEqual({ kind: 'none' });

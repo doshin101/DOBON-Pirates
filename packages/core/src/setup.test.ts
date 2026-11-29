@@ -19,10 +19,10 @@ describe('T-01 配り終わったとき', () => {
     expect(state.discard).toEqual([state.topCard]);
   });
 
-  it('最初の場札は、誰もプレイしていない。開始時の受付から始まる', () => {
+  it('初期札は、誰もプレイしていない。開始時の受付から始まる', () => {
     const { state, events } = createGame(createRng(7));
     expect(state.topCardPlayedBy).toBeNull();
-    expect(state.phase).toBe('startWindow');
+    expect(state.phase).toBe('aimWindow');
     expect(state.dobonWindowOpen).toBe(false);
     expect(state.currentPlayer).toBe(state.startingPlayer);
     expect(events[0]).toMatchObject({ type: 'gameStarted', startingPlayer: state.startingPlayer });
@@ -60,14 +60,14 @@ describe('見える情報(M-8)', () => {
   it('PlayerView は、他の人の手札の中身・山札の順番・他の人の宣言を含まない', () => {
     const state = makeState({
       hands: [hand('H1', 'H2'), hand('D1'), hand('D2', 'D3', 'D4'), hand('S1')],
-      armed: [false, true, false, false],
+      aiming: [false, true, false, false],
       declarations: [1],
       dobonWindowOpen: true,
     });
     const view = getPlayerView(state, 0);
     expect(view.hand).toEqual(hand('H1', 'H2'));
     expect(view.handCounts).toEqual([2, 1, 3, 1]);
-    expect(view.armed).toEqual([false, true, false, false]);
+    expect(view.aiming).toEqual([false, true, false, false]);
     expect(view.declared).toBe(false); // 1番が宣言したことは、0番には見えない
     expect(getPlayerView(state, 1).declared).toBe(true); // 本人には見える
     expect(JSON.stringify(view)).not.toContain('"stock"');

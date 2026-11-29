@@ -13,34 +13,34 @@ function windowAfterPlayBy0(overrides: Partial<GameState> = {}): GameState {
     topCardPlayedBy: 0,
     dobonWindowOpen: true,
     hands: [hand('D3'), hand('C4', 'C5'), hand('C4', 'C5'), hand('C4', 'C5')],
-    armed: [false, true, true, true],
+    aiming: [false, true, true, true],
     ...overrides,
   });
 }
 
 describe('T-09 張っていない人は、ドボンできない', () => {
   it('操作自体を受け付けない', () => {
-    const state = windowAfterPlayBy0({ armed: [false, true, false, true] });
-    expect(errorOf(state, { type: 'dobon', player: 2 })).toBe('notArmed');
+    const state = windowAfterPlayBy0({ aiming: [false, true, false, true] });
+    expect(errorOf(state, { type: 'dobon', player: 2 })).toBe('notAiming');
   });
 });
 
-describe('T-10 最初の場札・自分がプレイしたカードには、ドボンできない', () => {
-  it('最初の場札(開始時の受付中)は、受け付けない', () => {
+describe('T-10 初期札・自分がプレイしたカードには、ドボンできない', () => {
+  it('初期札(開始時の受付中)は、受け付けない', () => {
     const state = makeState({
-      phase: 'startWindow',
+      phase: 'aimWindow',
       topCardPlayedBy: null,
-      armed: [false, true, false, false],
+      aiming: [false, true, false, false],
     });
-    expect(errorOf(state, { type: 'dobon', player: 1 })).toBe('startingTopCard');
+    expect(errorOf(state, { type: 'dobon', player: 1 })).toBe('initialCard');
   });
-  it('最初の場札は、ターンが始まっても対象外のまま', () => {
-    const state = makeState({ topCardPlayedBy: null, armed: [false, true, false, false] });
-    expect(errorOf(state, { type: 'dobon', player: 1 })).toBe('startingTopCard');
+  it('初期札は、ターンが始まっても対象外のまま', () => {
+    const state = makeState({ topCardPlayedBy: null, aiming: [false, true, false, false] });
+    expect(errorOf(state, { type: 'dobon', player: 1 })).toBe('initialCard');
   });
   it('自分がプレイしたカードは、受け付けない', () => {
     const state = windowAfterPlayBy0({
-      armed: [true, true, true, true],
+      aiming: [true, true, true, true],
       hands: [hand('C4', 'C5'), hand('C4', 'C5'), hand('C4', 'C5'), hand('C4', 'C5')],
     });
     expect(errorOf(state, { type: 'dobon', player: 0 })).toBe('ownCard');
@@ -52,7 +52,7 @@ describe('T-11 受付の時間外のドボンは、無効(チョンボになら�
     const state = windowAfterPlayBy0({
       phase: 'awaitAction',
       currentPlayer: 1,
-      armed: [false, false, true, false],
+      aiming: [false, false, true, false],
       hands: [hand('D3'), hand('D3', 'C2'), hand('C4', 'C5'), hand('C4', 'C5')],
     });
     const { state: afterDraw } = run(state, { type: 'draw', player: 1 });
@@ -66,7 +66,7 @@ describe('T-11 受付の時間外のドボンは、無効(チョンボになら�
   it('受付が始まっていない場札(合計が合わない人の宣言)も、無効でチョンボにならない', () => {
     const state = makeState({
       topCardPlayedBy: 0,
-      armed: [false, true, false, false],
+      aiming: [false, true, false, false],
       hands: [hand('D3'), hand('C4', 'C2'), hand('C4'), hand('C4')], // 合計が合わない人
     });
     const { state: next, events } = run(state, { type: 'dobon', player: 1 });
@@ -77,7 +77,7 @@ describe('T-11 受付の時間外のドボンは、無効(チョンボになら�
 
 describe('T-12 張っていて合計が一致 → ドボン成立', () => {
   it('勝者はドボンした人、敗者はそのカードをプレイした人', () => {
-    const state = windowAfterPlayBy0({ armed: [false, true, false, false] });
+    const state = windowAfterPlayBy0({ aiming: [false, true, false, false] });
     const { state: declared, events } = run(state, { type: 'dobon', player: 1 });
     expect(events).toEqual([{ type: 'dobonDeclared', player: 1 }]);
     expect(declared.result).toBeNull(); // 判定は猶予のあと
@@ -106,7 +106,7 @@ describe('T-13 複数人のドボン → プレイした人から時計回りで
     const base = windowAfterPlayBy0({
       currentPlayer: 2,
       topCardPlayedBy: 2,
-      armed: [true, true, false, true],
+      aiming: [true, true, false, true],
       hands: [hand('C4', 'C5'), hand('C4', 'C5'), hand('D3'), hand('C4', 'C5')],
     });
     const { state } = run(
@@ -181,12 +181,12 @@ describe('T-16 受付は、次のプレイヤーの最初の操作の実行で�
   const nextTurn = windowAfterPlayBy0({
     phase: 'awaitAction',
     currentPlayer: 1,
-    armed: [false, false, true, true],
+    aiming: [false, false, true, true],
     hands: [hand('D3'), hand('H5', 'D3', 'C2'), hand('C4', 'C5'), hand('C4', 'C5')],
   });
 
-  it('張る(仮押し)をしただけでは、閉じない', () => {
-    const { state } = run(nextTurn, { type: 'arm', player: 1 });
+  it('張り(仮押し)をしただけでは、閉じない', () => {
+    const { state } = run(nextTurn, { type: 'aim', player: 1 });
     expect(state.dobonWindowOpen).toBe(true);
     expect(errorOf(state, { type: 'dobon', player: 2 })).toBe('ok'); // まだ宣言できる
     const { state: declared, events } = run(state, { type: 'dobon', player: 2 });
@@ -216,7 +216,7 @@ describe('T-16 受付は、次のプレイヤーの最初の操作の実行で�
     const noPlayable = windowAfterPlayBy0({
       phase: 'awaitAction',
       currentPlayer: 1,
-      armed: [false, false, true, true],
+      aiming: [false, false, true, true],
       hands: [hand('D3'), hand('D3', 'C2'), hand('C4', 'C5'), hand('C4', 'C5')],
     });
     const { state } = run(noPlayable, { type: 'dobon', player: 2 });
@@ -239,7 +239,7 @@ describe('T-17 パスでは受付が始まらない', () => {
   it('パスのあと、場札はそのままで、受付は閉じたまま(ドボンは無効)', () => {
     const state = makeState({
       topCardPlayedBy: 3,
-      armed: [false, true, false, false],
+      aiming: [false, true, false, false],
       hands: [hand('D3', 'C2'), hand('C4', 'C5'), hand('C4'), hand('C4')],
     });
     const { state: passed, events } = run(
@@ -263,7 +263,7 @@ describe('T-18 ドローして合計が場札と一致しても、ドボンで�
       topCardPlayedBy: 3,
       hands: [hand('D4', 'C2'), hand('C4'), hand('C4'), hand('C4')],
       stock: [c('D3')],
-      armed: [true, false, false, false],
+      aiming: [true, false, false, false],
       dobonWindowOpen: true, // 3番のプレイの受付中(0番が次のプレイヤー)
     });
     const { state: drawn } = run(state, { type: 'draw', player: 0 });
@@ -280,15 +280,15 @@ describe('T-19 次のプレイヤーが②で仮押ししても、受付中の�
     const state = windowAfterPlayBy0({
       phase: 'awaitAction',
       currentPlayer: 1,
-      armed: [false, false, false, false],
+      aiming: [false, false, false, false],
     });
-    const { state: pressed } = run(state, { type: 'arm', player: 1 });
-    expect(pressed.armed[1]).toBe(false);
-    expect(errorOf(pressed, { type: 'dobon', player: 1 })).toBe('notArmed');
+    const { state: pressed } = run(state, { type: 'aim', player: 1 });
+    expect(pressed.aiming[1]).toBe(false);
+    expect(errorOf(pressed, { type: 'dobon', player: 1 })).toBe('notAiming');
   });
   it('受付中にプレイした本人が④で張っても、他の人のドボンには関係しない(自分のカードは対象外)', () => {
-    const state = windowAfterPlayBy0({ armed: [false, false, false, false] });
-    const { state: armed } = run(state, { type: 'arm', player: 0 });
-    expect(errorOf(armed, { type: 'dobon', player: 0 })).toBe('ownCard');
+    const state = windowAfterPlayBy0({ aiming: [false, false, false, false] });
+    const { state: aiming } = run(state, { type: 'aim', player: 0 });
+    expect(errorOf(aiming, { type: 'dobon', player: 0 })).toBe('ownCard');
   });
 });

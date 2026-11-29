@@ -150,8 +150,8 @@ describe('ターンの進み方', () => {
     expect(events).toEqual([{ type: 'turnStarted', player: 0 }]);
   });
   it('開始時の受付が終わると、親のターンが始まる', () => {
-    const state = makeState({ phase: 'startWindow', startingPlayer: 2, currentPlayer: 2, turnCount: 0 });
-    const { state: next } = run(state, { type: 'endStartWindow' });
+    const state = makeState({ phase: 'aimWindow', startingPlayer: 2, currentPlayer: 2, turnCount: 0 });
+    const { state: next } = run(state, { type: 'endAimWindow' });
     expect(next.phase).toBe('awaitAction');
     expect(next.currentPlayer).toBe(2);
     expect(next.turnCount).toBe(1);
@@ -159,6 +159,6 @@ describe('ターンの進み方', () => {
   it('終わったゲームには、操作できない', () => {
     const state = makeState({ phase: 'finished', result: { type: 'noContest' } });
     expect(errorOf(state, { type: 'draw', player: 0 })).toBe('gameFinished');
-    expect(errorOf(state, { type: 'arm', player: 0 })).toBe('gameFinished');
+    expect(errorOf(state, { type: 'aim', player: 0 })).toBe('gameFinished');
   });
 });

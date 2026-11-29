@@ -26,11 +26,11 @@
     "confirmQuit": "Quit this game and go back to home?",
     "yourTurn": "Your turn",
     "turnOf": "{name}'s turn",
-    "startingTopCard": "Starting card (cannot be Dobon'd)",
+    "initialCard": "Starting card (cannot be Dobon'd)",
     "playedBy": "Played by {name}",
     "total": "Total",
     "dealer": "Dealer",
-    "armedBadge": "Armed",
+    "aimingBadge": "Aiming",
     "cardCount": "{count} cards",
     "countdown": "Game starts in {count}",
     "dobonWindow": "Dobon window open",
@@ -43,9 +43,9 @@
     "play": "Play",
     "draw": "Draw",
     "pass": "Pass",
-    "arm": "Arm",
-    "armHint": "Tap",
-    "armReserved": "Arm (reserved)",
+    "aim": "Aim",
+    "aimHint": "Tap",
+    "aimReserved": "Aim (reserved)",
     "dobon": "↑ Dobon",
     "dobonHint": "Flick up",
     "dobonClosed": "Dobon",
@@ -60,16 +60,16 @@
     "alreadyDrew": "Draw only once",
     "drawFirst": "Only after drawing",
     "totalTooHigh": "Total is 14 or more",
-    "armOnlyOwnTurn": "Your turn only",
-    "alreadyArmed": "Already armed",
+    "aimOnlyOwnTurn": "Your turn only",
+    "alreadyAiming": "Already aiming",
     "resolutionPending": "Judging"
   },
   "toast": {
-    "armed": "{name} armed!",
-    "armedYou": "Armed",
-    "armFailed": "Could not arm (total {total})",
-    "disarmed": "{name} is no longer armed",
-    "stillArmed": "{name} still armed"
+    "aimed": "{name} aimed!",
+    "aimedYou": "Aimed",
+    "aimFailed": "Could not aim (total {total})",
+    "aimLost": "{name} is no longer aiming",
+    "stillAiming": "{name} still aiming"
   },
   "log": {
     "title": "Log",
@@ -80,9 +80,9 @@
     "drew": "{name} drew",
     "drewOwn": "{name} drew {card}",
     "passed": "{name} passed",
-    "armed": "{name} armed",
-    "armFailed": "{name} could not arm (total {total})",
-    "disarmed": "{name} is no longer armed",
+    "aimed": "{name} aimed",
+    "aimFailed": "{name} could not aim (total {total})",
+    "aimLost": "{name} is no longer aiming",
     "dobonDeclaredYou": "{name} declared Dobon",
     "endedDobon": "Dobon! {winner} wins ({loser}'s {card}, total {total})",
     "endedFoul": "Foul! {names} lose",
@@ -159,17 +159,17 @@
         ]
       },
       {
-        "heading": "Arming",
+        "heading": "Aim",
         "items": [
-          "When your hand total is 13 or less, press Arm to become armed. You cannot declare Dobon unless you are armed. Everyone can see who is armed.",
+          "When your hand total is 13 or less, press Aim to become aiming. You cannot declare Dobon unless you are aiming. Everyone can see who is aiming.",
           "You can press it for a few seconds at the start of the game and during your own turn. If you press it mid-turn, it is reserved: it is confirmed if your total is 13 or less when your play or pass is done, and fails if it is 14 or more.",
-          "If an armed player's total becomes 14 or more, the arm is removed automatically. You cannot remove it yourself."
+          "If an aiming player's total becomes 14 or more, the aim is removed automatically. You cannot remove it yourself."
         ]
       },
       {
         "heading": "Dobon",
         "items": [
-          "While armed, when your hand total equals the rank of the top card, flick the Dobon button upward to declare. A simple tap does not declare.",
+          "While aiming, when your hand total equals the rank of the top card, flick the Dobon button upward to declare. A simple tap does not declare.",
           "Only cards played by other players count. The starting card and cards you played yourself do not. Matching the total by drawing does not count either.",
           "You can declare from right after a card is played until the next player makes their first action.",
           "A valid Dobon ends the game: the declarer wins and the player who played that card loses. If several players declare, the one closest clockwise after the player who played wins."

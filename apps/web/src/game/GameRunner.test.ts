@@ -34,9 +34,9 @@ function setup(seed: number, speed = 1) {
 }
 
 /** 開始時の受付が終わって、①ターン開始になるまで進める(人間は張らない) */
-function setupAfterStartWindow(seed: number, speed = 1) {
+function setupAfterAimWindow(seed: number, speed = 1) {
   const s = setup(seed, speed);
-  s.scheduler.advance(P.START_WINDOW_MS / speed);
+  s.scheduler.advance(P.AIM_WINDOW_MS / speed);
   return s;
 }
 
@@ -54,7 +54,7 @@ function humanStep(runner: GameRunner, policy: 'careful' | 'reckless'): void {
       runner.humanDobon();
       return;
     }
-    if (main.kind === 'arm' && main.enabled) runner.humanArm();
+    if (main.kind === 'aim' && main.enabled) runner.humanAim();
   }
   if (snap.stage !== 'action' || state.currentPlayer !== HUMAN) return;
   const options = getTurnOptions(state, HUMAN);
@@ -80,8 +80,8 @@ function playToEnd(seed: number, policy: 'careful' | 'reckless', speed = 1) {
 describe('開始時の受付(spec 4-1)', () => {
   it('配った直後に、4秒のカウントダウン(4 → 3 → 2 → 1)。終わると親のターンが始まる', () => {
     const { scheduler, snap } = setup(HUMAN_STARTS);
-    expect(snap().stage).toBe('startWindow');
-    expect(snap().state.phase).toBe('startWindow');
+    expect(snap().stage).toBe('aimWindow');
+    expect(snap().state.phase).toBe('aimWindow');
     expect(snap().countdown).toBe(4);
     scheduler.advance(1000);
     expect(snap().countdown).toBe(3);
@@ -89,8 +89,8 @@ describe('開始時の受付(spec 4-1)', () => {
     expect(snap().countdown).toBe(2);
     scheduler.advance(1000);
     expect(snap().countdown).toBe(1);
-    scheduler.advance(P.START_WINDOW_MS - 3000 - 1);
-    expect(snap().stage).toBe('startWindow');
+    scheduler.advance(P.AIM_WINDOW_MS - 3000 - 1);
+    expect(snap().stage).toBe('aimWindow');
     scheduler.advance(1);
     expect(snap().stage).toBe('turnStart');
     expect(snap().state.phase).toBe('awaitAction');
@@ -102,40 +102,40 @@ describe('開始時の受付(spec 4-1)', () => {
     (seed) => {
       const before = dealt(seed);
       const { scheduler, snap } = setup(seed);
-      scheduler.advance(P.CPU_FIRST_ARM_DELAY_MS[1] + 1);
+      scheduler.advance(P.CPU_FIRST_AIM_DELAY_MS[1] + 1);
       for (const player of [1, 2, 3] as const) {
-        expect(snap().state.armed[player]).toBe(handTotal(before.hands[player]) <= 13);
+        expect(snap().state.aiming[player]).toBe(handTotal(before.hands[player]) <= 13);
       }
-      expect(snap().state.armed[HUMAN]).toBe(false);
+      expect(snap().state.aiming[HUMAN]).toBe(false);
     },
   );
 
-  it('初張りのCPUは、CPU_FIRST_ARM_DELAY_MS(600〜1500ms)のあとに張る(それより前には張らない)', () => {
+  it('初張りのCPUは、CPU_FIRST_AIM_DELAY_MS(600〜1500ms)のあとに張る(それより前には張らない)', () => {
     const seed = findSeed((s) => [1, 2, 3].some((p) => handTotal(dealt(s).hands[p as 1 | 2 | 3]) <= 13));
     const { scheduler, snap } = setup(seed);
-    scheduler.advance(P.CPU_FIRST_ARM_DELAY_MS[0] - 1);
-    expect(snap().state.armed.some(Boolean)).toBe(false);
-    scheduler.advance(P.CPU_FIRST_ARM_DELAY_MS[1]);
-    expect(snap().state.armed.some(Boolean)).toBe(true);
+    scheduler.advance(P.CPU_FIRST_AIM_DELAY_MS[0] - 1);
+    expect(snap().state.aiming.some(Boolean)).toBe(false);
+    scheduler.advance(P.CPU_FIRST_AIM_DELAY_MS[1]);
+    expect(snap().state.aiming.some(Boolean)).toBe(true);
   });
 
   it('誰かが張ると「○○が張った!」の知らせが出て、しばらくして消える', () => {
     const seed = findSeed((s) => [1, 2, 3].some((p) => handTotal(dealt(s).hands[p as 1 | 2 | 3]) <= 13));
     const { scheduler, snap } = setup(seed);
-    scheduler.advance(P.CPU_FIRST_ARM_DELAY_MS[1] + 1);
-    expect(snap().toasts.some((t) => t.kind === 'armed')).toBe(true);
-    scheduler.advance(P.TOAST_MS + 3000);
+    scheduler.advance(P.CPU_FIRST_AIM_DELAY_MS[1] + 1);
+    expect(snap().toasts.some((t) => t.kind === 'aimed')).toBe(true);
+    scheduler.advance(P.REASON_TOAST_MS + 3000);
     expect(snap().toasts).toHaveLength(0);
   });
 
-  it('人間も、合計13以下なら、押した時点で張りが確定する。残りが短ければ FIRST_ARM_GRACE_MS(1.5秒)まで延びる', () => {
+  it('人間も、合計13以下なら、押した時点で張りが確定する。残りが短ければ FIRST_AIM_GRACE_MS(1.5秒)まで延びる', () => {
     const seed = findSeed((s) => handTotal(dealt(s).hands[HUMAN]) <= 13);
     const { runner, scheduler, snap } = setup(seed);
     scheduler.advance(3000); // 残り1秒
-    expect(runner.humanArm()).toBe(true);
-    expect(snap().state.armed[HUMAN]).toBe(true);
-    scheduler.advance(P.FIRST_ARM_GRACE_MS - 1);
-    expect(snap().stage).toBe('startWindow'); // 本来の終わり(あと1秒)を過ぎても続いている
+    expect(runner.humanAim()).toBe(true);
+    expect(snap().state.aiming[HUMAN]).toBe(true);
+    scheduler.advance(P.FIRST_AIM_GRACE_MS - 1);
+    expect(snap().stage).toBe('aimWindow'); // 本来の終わり(あと1秒)を過ぎても続いている
     scheduler.advance(1);
     expect(snap().stage).toBe('turnStart');
   });
@@ -144,16 +144,16 @@ describe('開始時の受付(spec 4-1)', () => {
     const seed = findSeed((s) => handTotal(dealt(s).hands[HUMAN]) <= 13);
     const { runner, scheduler, snap } = setup(seed);
     scheduler.advance(500);
-    runner.humanArm();
-    scheduler.advance(P.START_WINDOW_MS - 500);
+    runner.humanAim();
+    scheduler.advance(P.AIM_WINDOW_MS - 500);
     expect(snap().stage).toBe('turnStart');
   });
 
   it('人間の合計が14以上なら、張れない', () => {
     const seed = findSeed((s) => handTotal(dealt(s).hands[HUMAN]) > 13);
     const { runner, snap } = setup(seed);
-    expect(runner.humanArm()).toBe(false);
-    expect(snap().state.armed[HUMAN]).toBe(false);
+    expect(runner.humanAim()).toBe(false);
+    expect(snap().state.aiming[HUMAN]).toBe(false);
   });
 
   it('受付の間は、プレイ・ドロー・パスはできない', () => {
@@ -163,19 +163,19 @@ describe('開始時の受付(spec 4-1)', () => {
     expect(snap().state.hands[HUMAN]).toHaveLength(3);
   });
 
-  it('最初の場札には、ドボンできない(張っていても受け付けない)', () => {
+  it('初期札には、ドボンできない(張っていても受け付けない)', () => {
     const seed = findSeed((s) => handTotal(dealt(s).hands[HUMAN]) <= 13);
     const { runner, scheduler } = setup(seed);
-    runner.humanArm();
+    runner.humanAim();
     expect(runner.humanDobon()).toBe(false);
-    scheduler.advance(P.START_WINDOW_MS);
-    expect(runner.humanDobon()).toBe(false); // ターンが始まっても、最初の場札は対象外
+    scheduler.advance(P.AIM_WINDOW_MS);
+    expect(runner.humanDobon()).toBe(false); // ターンが始まっても、初期札は対象外
   });
 });
 
 describe('ターンの進み方とタイマー', () => {
   it('①(ターン開始)から TURN_START_MS のあと、②操作待機になる', () => {
-    const { scheduler, snap } = setupAfterStartWindow(HUMAN_STARTS);
+    const { scheduler, snap } = setupAfterAimWindow(HUMAN_STARTS);
     expect(snap().stage).toBe('turnStart');
     scheduler.advance(P.TURN_START_MS - 1);
     expect(snap().stage).toBe('turnStart');
@@ -184,7 +184,7 @@ describe('ターンの進み方とタイマー', () => {
   });
 
   it('人間の番は、時間無制限(何分たっても、勝手に操作されない)', () => {
-    const { scheduler, snap } = setupAfterStartWindow(HUMAN_STARTS);
+    const { scheduler, snap } = setupAfterAimWindow(HUMAN_STARTS);
     scheduler.advance(10 * 60 * 1000);
     expect(snap().stage).toBe('action');
     expect(snap().state.currentPlayer).toBe(HUMAN);
@@ -193,7 +193,7 @@ describe('ターンの進み方とタイマー', () => {
   });
 
   it('CPUの番は、CPU_THINK_MS の範囲のあとに、自分で操作する', () => {
-    const { scheduler, snap } = setupAfterStartWindow(CPU_STARTS);
+    const { scheduler, snap } = setupAfterAimWindow(CPU_STARTS);
     const cpu = snap().state.currentPlayer;
     const acted = () => snap().log.filter((e) => e.event.type === 'played' || e.event.type === 'drew');
     scheduler.advance(P.TURN_START_MS);
@@ -205,7 +205,7 @@ describe('ターンの進み方とタイマー', () => {
   });
 
   it('人間がプレイ(またはパス)したあと、④の時間(2.5秒 / 0.6秒)たってから次の人のターンになる', () => {
-    const { runner, scheduler, snap } = setupAfterStartWindow(HUMAN_STARTS);
+    const { runner, scheduler, snap } = setupAfterAimWindow(HUMAN_STARTS);
     scheduler.advance(P.TURN_START_MS);
     for (let i = 0; i < 5 && snap().stage === 'action'; i++) humanStep(runner, 'careful');
     expect(snap().stage).toBe('accept');
@@ -220,7 +220,7 @@ describe('ターンの進み方とタイマー', () => {
   });
 
   it('人間は、前の人の④が終わるまで操作できない', () => {
-    const { runner, scheduler, snap } = setupAfterStartWindow(CPU_STARTS);
+    const { runner, scheduler, snap } = setupAfterAimWindow(CPU_STARTS);
     const before = snap().log.length;
     expect(runner.humanDraw()).toBe(false);
     scheduler.advance(P.TURN_START_MS);
@@ -230,8 +230,8 @@ describe('ターンの進み方とタイマー', () => {
 
   it('速さ ×4 なら、すべての時間が4分の1になる(開始時の受付も)', () => {
     const { scheduler, snap } = setup(HUMAN_STARTS, 4);
-    scheduler.advance(P.START_WINDOW_MS / 4 - 1);
-    expect(snap().stage).toBe('startWindow');
+    scheduler.advance(P.AIM_WINDOW_MS / 4 - 1);
+    expect(snap().stage).toBe('aimWindow');
     scheduler.advance(1);
     expect(snap().stage).toBe('turnStart');
     scheduler.advance(P.TURN_START_MS / 4);
@@ -239,7 +239,7 @@ describe('ターンの進み方とタイマー', () => {
   });
 
   it('stop でタイマーが全部消え、start で続きから再開する', () => {
-    const { runner, scheduler, snap } = setupAfterStartWindow(CPU_STARTS);
+    const { runner, scheduler, snap } = setupAfterAimWindow(CPU_STARTS);
     runner.stop();
     expect(scheduler.pending()).toBe(0);
     scheduler.advance(60_000);
@@ -263,14 +263,14 @@ describe('ゲーム全体:人間が張らない(careful)', () => {
       if (result.type === 'dobon') {
         expect(stages.has('flash')).toBe(true); // 「ドボン!」の表示を通る
         expect(result.winner).not.toBe(HUMAN); // 人間は張っていないので、勝てない
-        expect(final.state.armed[result.winner]).toBe(true);
+        expect(final.state.aiming[result.winner]).toBe(true);
         expect(handTotal(final.state.hands[result.winner])).toBe(final.state.topCard.rank);
         expect(final.state.topCardPlayedBy).toBe(result.loser);
       } else {
         expect(stages.has('flash')).toBe(false); // 引き分けは、すぐ結果へ
         expect(final.state.stock).toHaveLength(0);
       }
-      scheduler.advance(P.TOAST_MS + 100); // 知らせ(トースト)が消えたら、動いているタイマーは残らない
+      scheduler.advance(P.REASON_TOAST_MS + 100); // 知らせ(トースト)が消えたら、動いているタイマーは残らない
       expect(scheduler.pending()).toBe(0);
       const total =
         final.state.stock.length + final.state.hands.reduce((n, h) => n + h.length, 0) + final.state.discard.length;
