@@ -1,5 +1,6 @@
 import { format, type Messages } from '@dobon/i18n';
-import { handTotal, type ActionErrorCode, type Card, type GameEvent, type GameResult, type GameState, type PlayerId } from '@dobon/core';
+import { handTotal, type Card, type GameEvent, type GameResult, type GameState, type PlayerId } from '@dobon/core';
+import type { UiReason } from '../game/controls';
 import type { Toast } from '../game/GameRunner';
 
 const PLAYER_KEYS = ['you', 'cpu1', 'cpu2', 'cpu3'] as const;
@@ -21,7 +22,7 @@ function topCardLabel(m: Messages, state: GameState): string {
 export type ButtonKind = 'play' | 'draw' | 'pass' | 'aim';
 
 /** 押せない理由の文字(理由がない・文字がないときは空) */
-export function reasonText(m: Messages, code: ActionErrorCode | null, button: ButtonKind): string {
+export function reasonText(m: Messages, code: UiReason | null, button: ButtonKind): string {
   switch (code) {
     case 'notYourTurn':
       return button === 'aim' ? m.reasons.aimOnlyOwnTurn : m.reasons.notYourTurn;
@@ -33,6 +34,10 @@ export function reasonText(m: Messages, code: ActionErrorCode | null, button: Bu
     case 'totalTooHigh':
     case 'alreadyAiming':
     case 'resolutionPending':
+    case 'selectCard':
+    case 'initialCard':
+    case 'ownCard':
+    case 'dobonClosed':
       return m.reasons[code];
     default:
       return '';

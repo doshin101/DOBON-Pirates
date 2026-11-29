@@ -78,6 +78,8 @@ export interface Snapshot {
   readonly toasts: readonly Toast[];
   /** 張り受付時間のカウントダウン(4・3・2・1)。受付中でなければ null */
   readonly countdown: number | null;
+  /** 張り受付時間のゲージ(残り ÷ AIM_WINDOW_MS。0〜1)。受付中でなければ null */
+  readonly aimGauge: number | null;
   readonly seed: number;
   readonly speed: number;
 }
@@ -378,6 +380,7 @@ export class GameRunner {
   private tick(): void {
     if (this.stage !== 'aimWindow') return;
     this.updateCountdown();
+    this.emit(); // ゲージを細かく動かすため、毎回知らせる
     this.later('flow', TICK_MS * this.speed, () => this.tick());
   }
 
@@ -487,6 +490,12 @@ export class GameRunner {
       log: this.log,
       toasts: this.toasts,
       countdown: this.stage === 'aimWindow' ? this.countdown : null,
+      aimGauge:
+        this.stage !== 'aimWindow'
+          ? null
+          : this.deadline === null
+            ? 1
+            : Math.min(1, this.remainingGameMs() / this.params.AIM_WINDOW_MS),
       seed: this.seed,
       speed: this.speed,
     };

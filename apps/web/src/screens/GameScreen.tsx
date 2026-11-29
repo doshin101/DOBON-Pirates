@@ -1,16 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Settings, Speed } from '../debug';
-import { sameCard, handTotal, type Card, type PlayerId } from '@dobon/core';
-import { format, getMessages } from '@dobon/i18n';
+import { DEFAULT_PARAMS, sameCard, handTotal, type Card, type PlayerId } from '@dobon/core';
+import { getMessages } from '@dobon/i18n';
+import { Avatar } from '../components/Avatar';
 import { CardFace, CardSlot, CardStack } from '../components/CardFace';
 import { DebugPanel } from '../components/DebugPanel';
 import { Hand } from '../components/Hand';
 import { LogPanel } from '../components/LogPanel';
 import { MainButton } from '../components/MainButton';
+import { OpponentArea } from '../components/OpponentArea';
+import { ReasonToast } from '../components/ReasonToast';
 import { ResultFlash } from '../components/ResultFlash';
-import { Seat } from '../components/Seat';
+import { SettingsMenu, type SettingsItem } from '../components/SettingsMenu';
 import { Toasts } from '../components/Toasts';
-import { getHumanControls, type ButtonState } from '../game/controls';
+import { getHumanControls, type ButtonState, type UiReason } from '../game/controls';
 import { HUMAN } from '../game/GameRunner';
 import { sortHand } from '../game/sortHand';
 import { useGame } from '../game/useGame';
@@ -27,17 +30,23 @@ interface Props {
   onAgain: () => void;
 }
 
-/** 配置:CPUは 左(1)・上(2)・右(3)。自分は下 */
-const SEATS: { player: PlayerId; className: string }[] = [
-  { player: 2, className: 'seat--top' },
-  { player: 1, className: 'seat--left' },
-  { player: 3, className: 'seat--right' },
-];
+/** 相手プレイヤーエリアの並び:左から CPU1・CPU2・CPU3(時計回り。spec 3節) */
+const OPPONENTS: readonly PlayerId[] = [1, 2, 3];
 
 export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
   const m = getMessages();
   const { runner, snapshot } = useGame(seed, settings.speed);
   const [selected, setSelected] = useState<Card | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  // 押せない理由。非活性のボタンをタップしたときだけ出す(spec 4-3、E-18)
+  const [reason, setReason] = useState<{ id: number; text: string } | null>(null);
+  const reasonId = useRef(0);
+
+  useEffect(() => {
+    if (!reason) return;
+    const timer = setTimeout(() => setReason(null), DEFAULT_PARAMS.REASON_TOAST_MS / snapshot.speed);
+    return () => clearTimeout(timer);
+  }, [reason, snapshot.speed]);
 
   const { state, stage, view } = snapshot;
   const hand = sortHand(state.hands[HUMAN]);
@@ -58,6 +67,10 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
     );
   }
 
+  const showReason = (code: UiReason | null, kind: ButtonKind) => {
+    const text = reasonText(m, code, kind);
+    if (text) setReason({ id: ++reasonId.current, text });
+  };
   const toggle = (card: Card) => setSelected(holding && sameCard(holding, card) ? null : card);
   const play = () => {
     if (holding && runner.humanPlay(holding)) setSelected(null);
@@ -70,112 +83,141 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
     runner.humanPass();
     setSelected(null);
   };
-  const quit = () => {
+  const backToHome = () => {
+    setMenuOpen(false);
     if (finished || window.confirm(m.game.confirmQuit)) onExit();
   };
+  // 設定のメニューの項目。今後ほかの設定を足すときは、ここに項目を足す
+  const settingsItems: SettingsItem[] = [{ id: 'home', label: m.game.backToHome, onSelect: backToHome }];
 
   // 対戦開始時(張り受付時間と、初期札をめくった直後)は、まだ誰のターンでもない
   const beforeFirstTurn = stage === 'aimWindow' || stage === 'initialCard';
-  const message =
-    stage === 'aimWindow' && snapshot.countdown !== null
-      ? format(m.game.countdown, { count: snapshot.countdown })
-      : stage === 'initialCard'
-        ? m.game.initialCardRevealed
-        : finished
-          ? ''
-          : myTurn
-            ? m.game.yourTurn
-            : format(m.game.turnOf, { name: playerName(m, state.currentPlayer) });
+  const turnOf = (player: PlayerId) => !finished && !beforeFirstTurn && state.currentPlayer === player;
   // 場札をプレイした人は、受付中だけ見せる(M-8)。受付が終わったら、誰が出したかも初期札かどうかも出さない
   const playedBy = view.dobonWindowOpen ? view.topCardPlayedBy : null;
 
+  // 左ボタンは、ターンの開始時は「ドロー」、ドローしたら「パス」(E-14)
+  const leftIsPass = myTurn && state.phase === 'afterDraw';
+
   return (
     <div className="game">
-      <header className="topbar">
-        <button type="button" className="topbar__menu" aria-label={m.game.menu} onClick={quit}>
-          {m.symbols.menu}
+      <header className="info">
+        <button type="button" className="info__settings" aria-label={m.game.settings} onClick={() => setMenuOpen(true)}>
+          {m.symbols.settings}
         </button>
-        <span>{format(m.game.deckCount, { count: state.stock.length })}</span>
-        <span>{m.app.title}</span>
       </header>
 
       <section className="table">
-        {SEATS.map(({ player, className }) => (
-          <Seat
-            key={player}
-            player={player}
-            className={className}
-            count={state.hands[player].length}
-            aiming={state.aiming[player]}
-            isDealer={state.startingPlayer === player}
-            isTurn={!finished && !beforeFirstTurn && state.currentPlayer === player}
-          />
-        ))}
-        <div className="center">
-          <div className="pile">
-            <CardStack />
-            <div className={view.dobonWindowOpen ? 'window' : undefined}>
+        <div className="opponents">
+          {OPPONENTS.map((player) => (
+            <OpponentArea
+              key={player}
+              player={player}
+              count={state.hands[player].length}
+              aiming={state.aiming[player]}
+              isDealer={state.startingPlayer === player}
+              isTurn={turnOf(player)}
+              avatarOnTable={playedBy === player}
+            />
+          ))}
+        </div>
+
+        <div className="field">
+          <div className="field__deck">
+            <CardStack count={state.stock.length} label={m.game.deckCounter} />
+          </div>
+          <div className="field__top">
+            <div className={`topcard${playedBy !== null ? ' topcard--window' : ''}`}>
               {view.topCard ? <CardFace card={view.topCard} big /> : <CardSlot big />}
+              {playedBy !== null && (
+                <div className="topcard__avatar">
+                  <Avatar player={playedBy} small />
+                </div>
+              )}
             </div>
           </div>
-          {view.dobonWindowOpen && <div className="window-label">{m.game.dobonWindow}</div>}
-          <div className="center__note">
-            {playedBy === null ? '' : format(m.game.playedBy, { name: playerName(m, playedBy) })}
-          </div>
         </div>
-        <div className="msg">{message}</div>
+
+        <div className="mine">
+          <div className="total-row">
+            <span className="total">
+              {m.game.total} <b>{handTotal(state.hands[HUMAN])}</b>
+            </span>
+          </div>
+          <Hand hand={hand} states={controls.cardStates} onToggle={toggle} />
+        </div>
+
         <Toasts toasts={snapshot.toasts} />
+        <ReasonToast text={reason?.text ?? null} />
+
+        <div className="buttons">
+          {leftIsPass ? (
+            <ActionButton kind="pass" state={controls.pass} onPress={pass} onBlocked={showReason} />
+          ) : (
+            <ActionButton kind="draw" state={controls.draw} onPress={draw} onBlocked={showReason} />
+          )}
+          <MainButton
+            state={controls.main}
+            onAim={() => runner.humanAim(holding)}
+            onDobon={() => runner.humanDobon()}
+            onBlocked={(code) => showReason(code, 'aim')}
+          />
+          <ActionButton kind="play" state={controls.play} onPress={play} onBlocked={showReason} />
+        </div>
       </section>
 
-      <section className={`me${myTurn && !finished && !beforeFirstTurn ? ' turnmark' : ''}`}>
-        <div className="me__head">
-          <span>
+      <section className={`me${turnOf(HUMAN) ? ' me--turn' : ''}`}>
+        {snapshot.aimGauge !== null && (
+          <div className="gauge" role="progressbar" aria-label={m.game.gauge} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(snapshot.aimGauge * 100)}>
+            <div className="gauge__fill" style={{ width: `${snapshot.aimGauge * 100}%` }} />
+          </div>
+        )}
+        <Avatar player={HUMAN} hidden={playedBy === HUMAN} />
+        <div className="me__body">
+          <div className="me__name">
             {playerName(m, HUMAN)}
-            {state.startingPlayer === HUMAN && `(${m.game.dealer})`}
+            {state.startingPlayer === HUMAN && <span className="tag">{m.game.dealer}</span>}
             {state.aiming[HUMAN] && <span className="badge">{m.game.aimingBadge}</span>}
-          </span>
-          <span className="total">
-            {m.game.total} <b>{handTotal(state.hands[HUMAN])}</b>
-          </span>
-        </div>
-        <Hand hand={hand} states={controls.cardStates} onToggle={toggle} />
-        <div className="controls">
-          <Control kind="play" state={controls.play} primary={controls.play.enabled} onPress={play} />
-          <Control kind="draw" state={controls.draw} onPress={draw} />
-          <Control kind="pass" state={controls.pass} onPress={pass} />
-          <MainButton state={controls.main} onAim={() => runner.humanAim(holding)} onDobon={() => runner.humanDobon()} />
+          </div>
+          {/* コメント欄:この段階では空(実況は M9) */}
+          <div className="comment" aria-label={m.game.comment} />
         </div>
       </section>
 
       {settings.debug && (
-        <DebugPanel state={state} seed={seed} speed={snapshot.speed as Speed} onSpeed={(speed) => runner.setSpeed(speed)} />
+        <>
+          <DebugPanel state={state} seed={seed} speed={snapshot.speed as Speed} onSpeed={(speed) => runner.setSpeed(speed)} />
+          <LogPanel log={snapshot.log} state={state} defaultOpen />
+        </>
       )}
 
-      <LogPanel log={snapshot.log} state={state} defaultOpen={settings.debug} />
-
       {stage === 'flash' && state.result && <ResultFlash state={state} result={state.result} />}
+      {menuOpen && <SettingsMenu items={settingsItems} onClose={() => setMenuOpen(false)} />}
     </div>
   );
 }
 
-interface ControlProps {
-  kind: ButtonKind;
+interface ActionButtonProps {
+  kind: Exclude<ButtonKind, 'aim'>;
   state: ButtonState;
   onPress: () => void;
-  primary?: boolean;
+  onBlocked: (reason: UiReason | null, kind: ButtonKind) => void;
 }
 
-/** ボタン1つと、押せない理由(小さく)。押せないボタンは非活性にする */
-function Control({ kind, state, onPress, primary }: ControlProps) {
+/**
+ * 左・右のボタン(ドロー / パス / プレイ)。押せるときはオレンジ、押せないときはグレー。
+ * グレーでもタップはでき、タップしたときだけ押せない理由を出す。
+ */
+function ActionButton({ kind, state, onPress, onBlocked }: ActionButtonProps) {
   const m = getMessages();
-  const reason = state.enabled ? '' : reasonText(m, state.reason, kind);
-  const cls = `btn${primary ? ' btn--primary' : ''}${state.enabled ? '' : ' btn--off'}`;
   return (
-    <div className="control">
-      <button type="button" className={cls} disabled={!state.enabled} onClick={onPress}>
-        {m.buttons[kind as 'play' | 'draw' | 'pass']}
-      </button>
-      <div className="reason">{reason}</div>
-    </div>
+    <button
+      type="button"
+      className={`pill${state.enabled ? '' : ' pill--off'}`}
+      aria-disabled={!state.enabled}
+      onClick={state.enabled ? onPress : () => onBlocked(state.reason, kind)}
+    >
+      {m.buttons[kind]}
+    </button>
   );
 }

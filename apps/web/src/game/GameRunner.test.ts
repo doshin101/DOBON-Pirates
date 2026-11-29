@@ -78,6 +78,16 @@ function playToEnd(seed: number, policy: 'careful' | 'reckless', speed = 1) {
 }
 
 describe('開始時の受付(spec 4-1)', () => {
+  it('張り受付時間のゲージ:満タンから減っていき、終わると消える(カウントダウンの数字の代わり)', () => {
+    const { scheduler, snap } = setup(HUMAN_STARTS);
+    expect(snap().aimGauge).toBe(1);
+    scheduler.advance(P.AIM_WINDOW_MS / 2);
+    expect(snap().aimGauge).toBeGreaterThan(0.4);
+    expect(snap().aimGauge).toBeLessThan(0.6);
+    scheduler.advance(P.AIM_WINDOW_MS / 2);
+    expect(snap().aimGauge).toBeNull();
+  });
+
   it('配った直後に、4秒のカウントダウン(4 → 3 → 2 → 1)。終わると親のターンが始まる', () => {
     const { scheduler, snap } = setup(HUMAN_STARTS);
     expect(snap().stage).toBe('aimWindow');
@@ -436,7 +446,7 @@ describe('ゲーム全体:人間が張って、ドボンも宣言する(reckless
     }
     expect(snap().stage).toBe('grace');
     const main = getHumanControls(snap(), sortHand(snap().state.hands[HUMAN]), null).main;
-    expect(main).toEqual({ kind: 'dobon', mode: 'judging' });
+    expect(main).toEqual({ kind: 'dobon', mode: 'judging', reason: 'resolutionPending' });
     expect(runner.humanDobon()).toBe(false); // 1回の受付で、宣言は1人1回
     scheduler.advance(P.GRACE_MS + 50);
     expect(snap().state.phase).toBe('finished');

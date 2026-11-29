@@ -15,41 +15,41 @@
     }
   },
   "players": {
-    "you": "You",
-    "cpu1": "CPU 1 (left)",
-    "cpu2": "CPU 2 (top)",
-    "cpu3": "CPU 3 (right)"
+    "you": "Kerori",
+    "cpu1": "Wanda",
+    "cpu2": "Dapan",
+    "cpu3": "Torakichi"
   },
   "game": {
-    "deckCount": "Deck {count}",
-    "menu": "Back to home",
     "confirmQuit": "Quit this game and go back to home?",
-    "yourTurn": "Your turn",
-    "turnOf": "{name}'s turn",
-    "initialCardRevealed": "Starting card turned over",
-    "playedBy": "Played by {name}",
     "total": "Total",
     "dealer": "Dealer",
     "aimingBadge": "Aiming",
     "cardCount": "{count} cards",
-    "countdown": "Game starts in {count}",
-    "dobonWindow": "Dobon window open",
     "debugCpuHands": "CPU hands (debug)",
     "debugSeed": "Seed {seed}",
     "debugSpeed": "Speed",
-    "resultTitle": "Result"
+    "resultTitle": "Result",
+    "settings": "Settings",
+    "settingsTitle": "Settings",
+    "settingsClose": "Close",
+    "backToHome": "Back to home",
+    "deckCounter": "Cards left in the deck",
+    "handCounter": "{name}'s hand count",
+    "gauge": "Aim window time left",
+    "comment": "Comments",
+    "cardBack": "Face-down card",
+    "topCard": "Top card"
   },
   "buttons": {
     "play": "Play",
     "draw": "Draw",
     "pass": "Pass",
     "aim": "Aim",
-    "aimHint": "Tap",
     "aimReserved": "Aim (reserved)",
     "dobon": "↑ Dobon",
     "dobonHint": "Flick up",
     "dobonClosed": "Dobon",
-    "dobonNotTarget": "Dobon (not allowed)",
     "judging": "Judging…"
   },
   "reasons": {
@@ -62,7 +62,11 @@
     "totalTooHigh": "Total is 14 or more",
     "aimOnlyOwnTurn": "Your turn only",
     "alreadyAiming": "Already aiming",
-    "resolutionPending": "Judging"
+    "resolutionPending": "Judging",
+    "selectCard": "Select a card",
+    "initialCard": "Cannot Dobon the initial card",
+    "ownCard": "Cannot Dobon your own card",
+    "dobonClosed": "Outside the Dobon window"
   },
   "toast": {
     "aimed": "{name} aimed!",
@@ -134,7 +138,7 @@
     }
   },
   "symbols": {
-    "menu": "≡",
+    "settings": "⚙",
     "logClosed": "▲",
     "logOpen": "▼"
   },

@@ -1,4 +1,8 @@
 :root {
+  --orange: #f7943d;
+  --table: #bfbfbf;
+  --glow: #d9f0f7;
+  --glow-edge: #7ccbe6;
   --ink: #222;
   --sub: #777;
   --line: #bbb;
@@ -42,58 +46,96 @@ button { font: inherit; color: inherit; }
   font-weight: 600;
 }
 .btn--primary { background: var(--ink); color: #fff; }
+.btn--plain { border-color: var(--line); color: var(--sub); }
 .btn--off, .btn:disabled { border-color: var(--line); background: #eee; color: #aaa; }
 
 .badge {
   display: inline-block;
   margin-left: 4px;
-  padding: 0 4px;
-  border: 1.5px solid var(--accent);
-  border-radius: 4px;
-  color: var(--accent);
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--orange);
+  color: var(--ink);
   font-size: 10px;
   font-weight: 700;
+  line-height: 16px;
 }
+.tag { margin-left: 4px; color: var(--sub); font-size: 10px; font-weight: 400; }
 
-.turnmark { outline: 2px dashed var(--ink); outline-offset: 3px; border-radius: 6px; }
-
-/* ---- カード ---- */
+/* ---- カード(ゲームの中核。最も明るい白) ---- */
 .card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  position: relative;
   width: var(--card-w);
   height: var(--card-h);
-  border: 1.5px solid var(--ink);
+  border: 1px solid #aaa;
   border-radius: 5px;
   background: #fff;
-  font-size: 15px;
+  color: #111;
   font-weight: 700;
   line-height: 1;
 }
-.card--big { width: 58px; height: 82px; font-size: 19px; }
-/* 場札の置き場所の枠(初期札をめくる前。まだ場札がない) */
-.card--empty { border-style: dashed; border-color: #999; background: transparent; }
-
-.stack {
-  position: relative;
-  width: 34px;
-  height: 46px;
-  margin: 3px auto;
-  border: 1.5px solid var(--ink);
-  border-radius: 4px;
-  background: repeating-linear-gradient(45deg, #ddd 0 4px, #fff 4px 8px);
-}
-.stack__count {
-  position: absolute;
-  right: -14px;
-  bottom: -6px;
-  padding: 0 5px;
-  border: 1px solid var(--ink);
-  border-radius: 10px;
-  background: #fff;
+.card--red { color: #d4202a; }
+.card__corner { position: absolute; top: 4px; left: 4px; display: flex; flex-direction: column; align-items: center; }
+.card__corner b { font-size: 15px; }
+.card__corner i { font-style: normal; font-size: 15px; }
+.card__corner--end { top: auto; left: auto; right: 4px; bottom: 4px; transform: rotate(180deg); }
+.card--big { width: 58px; height: 82px; }
+.card--big .card__corner b, .card--big .card__corner i { font-size: 19px; }
+/* 場札の置き場所(初期札をめくる前。まだ場札がない。場所だけ空けておく) */
+.card--empty { visibility: hidden; }
+.card--mini {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 32px;
+  border-width: 1px;
   font-size: 10px;
 }
+
+/* 裏向きのカードと、丸いカウンター */
+.back, .stack {
+  border: 1.5px solid #fff;
+  border-radius: 4px;
+  background: repeating-linear-gradient(45deg, #5b7bb0 0 3px, #8fa8d4 3px 6px);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+.stack { position: relative; width: 40px; height: 56px; }
+.counter {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 11px;
+  background: #4d4d4d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.stack .counter { left: 50%; top: 50%; transform: translate(-50%, -50%); }
+
+/* アバター(丸。影つき。注目させるもの) */
+.avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #f3f3f3;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+}
+.avatar__emoji { font-size: 26px; line-height: 1; }
+.avatar__img { width: 100%; height: 100%; object-fit: cover; }
+.avatar--small { width: 28px; height: 28px; border: 2px solid var(--orange); }
+.avatar--small .avatar__emoji { font-size: 16px; }
+.avatar--gone { visibility: hidden; }
 
 /* ---- ホーム ---- */
 .home {
@@ -122,10 +164,12 @@ button { font: inherit; color: inherit; }
   flex-direction: column;
   height: 100dvh;
   max-height: 100dvh;
-  background: var(--bg);
-  overflow: hidden;
+  background: var(--table);
+  overflow-x: hidden;
+  overflow-y: auto; /* デバッグ表示で下が長くなったときは、画面ぜんたいがスクロールする */
 }
 
+/* 結果画面・ルール画面の上の帯 */
 .topbar {
   display: flex;
   align-items: center;
@@ -137,59 +181,84 @@ button { font: inherit; color: inherit; }
   font-size: 12px;
 }
 .topbar span { padding-right: 12px; }
-.topbar__menu {
+.topbar__menu { width: 44px; height: 44px; border: 0; background: none; font-size: 18px; }
+
+/* インフォメーションエリア(一番上の帯)。右端に設定ボタン */
+.info {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  height: calc(44px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 4px 0 0;
+  background: #595959;
+}
+.info__settings {
   width: 44px;
   height: 44px;
   border: 0;
   background: none;
-  font-size: 18px;
+  color: #fff;
+  font-size: 22px;
 }
 
 .table {
   position: relative;
   flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  grid-template-rows: auto 1fr auto;
-  align-items: center;
-  padding: 8px 8px 0;
-}
-.seat { font-size: 11px; text-align: center; }
-.seat__name { font-weight: 600; }
-.seat__dealer { margin-left: 4px; color: var(--sub); font-size: 10px; font-weight: 400; }
-.seat--top { grid-column: 2; grid-row: 1; justify-self: center; }
-.seat--left { grid-column: 1; grid-row: 2; justify-self: start; }
-.seat--right { grid-column: 3; grid-row: 2; justify-self: end; }
-.center { grid-column: 2; grid-row: 2; text-align: center; min-width: 150px; }
-.pile { display: flex; gap: 14px; justify-content: center; align-items: flex-end; }
-.pile .stack { margin: 0; }
-.center__note { margin-top: 6px; color: var(--sub); font-size: 10px; }
-.msg {
-  grid-column: 1 / -1;
-  grid-row: 3;
-  min-height: 24px;
-  padding: 4px 0 8px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 600;
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 10px 8px;
 }
 
-.me {
-  padding: 8px 10px 6px;
-  border-top: 1px solid var(--line);
-  background: #fff;
+/* 相手プレイヤーエリア(3人横並び) */
+.opponents { display: flex; flex: none; gap: 10px; padding-top: 6px; }
+.opp {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin-top: 22px; /* アバターの半分が、エリアの上にはみ出る */
+  padding: 0 4px 8px;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: #d9d9d9;
+  text-align: center;
 }
-.me.turnmark { outline-offset: -4px; }
-.me__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-  font-size: 12px;
+.opp .avatar { margin: -22px auto 2px; }
+.opp__name { font-size: 12px; font-weight: 700; }
+.opp__badge { min-height: 18px; margin: 2px 0; }
+.opp__badge .badge { margin-left: 0; }
+.opp__hand { position: relative; display: flex; justify-content: center; gap: 3px; min-height: 40px; padding-right: 0; }
+.opp__hand .back { width: 24px; height: 36px; }
+.opp__counter { right: 0; bottom: -4px; }
+/* 手番のプレイヤーのエリアは、水色に発光する */
+.opp--turn, .me--turn {
+  border-color: var(--glow-edge);
+  background: var(--glow);
+  box-shadow: 0 0 12px 3px var(--glow-edge);
 }
-.total { font-size: 13px; }
-.total b { font-size: 20px; }
+
+/* 山札と場札 */
+.field { position: relative; display: flex; flex: 1; align-items: center; min-height: 0; }
+.field__deck { flex: none; width: 70px; }
+.field__top { position: absolute; top: 0; bottom: 0; left: 0; right: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+.topcard { position: relative; padding: 4px; border: 3px solid transparent; border-radius: 9px; }
+/* ドボン受付中:場札にオレンジの枠。アバターは右上 */
+.topcard--window { border-color: var(--orange); }
+.topcard__avatar { position: absolute; top: -16px; right: -16px; }
+
+/* 自分の手札と合計 */
+.mine { flex: none; }
+.total-row { display: flex; justify-content: flex-end; min-height: 22px; }
+.total {
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: #4d4d4d;
+  color: #fff;
+  font-size: 11px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.total b { margin-left: 2px; font-size: 13px; }
 
 /* 手札:重なりは自動で詰まる。8枚までは広め(1枚あたり40px)、9〜14枚は縮み、15枚以上は横スクロール */
 .hand { overflow-x: auto; overflow-y: hidden; padding-top: 14px; }
@@ -217,43 +286,101 @@ button { font: inherit; color: inherit; }
 .hand__slot:last-of-type { flex: 0 0 var(--card-w); }
 .hand__slot .card { position: absolute; left: 0; bottom: 0; }
 .hand__slot--selected { z-index: 2; transform: translateY(-12px); }
-.hand__slot--selected .card { border-width: 3px; }
-.hand__slot--unplayable .card { border-color: #999; background: #ccc; color: #888; }
-.hand__slot--blocked .card { border-style: dashed; background: #fafafa; color: #aaa; }
+.hand__slot--selected .card { border: 3px solid var(--orange); }
+/* そもそも出せないカード:濃いグレー */
+.hand__slot--unplayable .card { border-color: #5c5c5c; background: #8a8a8a; color: #4a4a4a; }
+/* 他のカードを選んだため、いまは選べないカード:薄いグレー(選択を外せば選べる) */
+.hand__slot--blocked .card { border-color: #c4c4c4; background: #e3e3e3; color: #9a9a9a; }
 /* 15枚以上:縮まずにスクロールする */
 .hand__row:has(.hand__slot:nth-child(15)) .hand__slot { flex: 0 0 24px; }
 .hand__row:has(.hand__slot:nth-child(15)) .hand__slot:last-of-type { flex: 0 0 var(--card-w); }
 
-.controls {
+/* ボタンエリア(左:ドロー→パス、中央:張り→ドボン、右:プレイ)。押せるボタンはオレンジ、押せないボタンはグレー */
+.buttons {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr 96px;
-  gap: 6px;
+  flex: none;
+  grid-template-columns: 1fr 84px 1fr;
+  gap: 10px;
+  align-items: center;
   margin-top: 8px;
-  align-items: start;
 }
-.control { min-width: 0; }
-.reason { min-height: 12px; margin-top: 2px; color: var(--sub); font-size: 10px; text-align: center; line-height: 1.2; }
-.main {
-  width: 96px;
-  height: 72px;
-  border: 2.5px solid var(--ink);
-  border-radius: 36px;
-  background: #fff;
+.pill {
+  min-height: 48px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--orange);
+  color: var(--ink);
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
+  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.35);
+  touch-action: manipulation;
 }
-.main { display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: manipulation; }
-.main small { font-size: 9px; font-weight: 600; color: var(--sub); }
-.main--off, .main:disabled { border-color: var(--line); background: #eee; color: #aaa; }
+.main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 800;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4);
+  touch-action: manipulation;
+}
+/* ドボンボタンは、上にフリックして宣言する(上が丸いアーチ形) */
 .main--dobon {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  border-radius: 40px 40px 16px 16px;
   touch-action: none; /* 上フリックで画面がスクロールしないように */
   user-select: none;
   -webkit-user-select: none;
 }
-.main--dobon small { color: #fff; }
+.main small { font-size: 9px; font-weight: 600; }
+.pill--off, .main--off {
+  background: #dcdcdc;
+  color: #8a8a8a;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* 自プレイヤーエリア(一番下)。上辺に張り受付時間のゲージ */
+.me {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px calc(10px + env(safe-area-inset-bottom));
+  border: 2px solid transparent;
+  background: #d9d9d9;
+}
+.me__body { flex: 1; min-width: 0; }
+.me__name { margin-bottom: 4px; font-size: 12px; font-weight: 700; }
+.comment { min-height: 28px; border-radius: 14px; background: #f3f3f3; }
+.gauge { position: absolute; top: 0; left: 0; right: 0; height: 6px; background: #fff; }
+.gauge__fill { height: 100%; background: var(--glow-edge); transition: width 0.1s linear; }
+
+/* 押せない理由(ボタンの上に、少しの間出る) */
+.reason-toast {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 70px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.reason-toast__body {
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+}
 
 .log { padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: #fff; font-size: 11px; color: var(--sub); }
 .log__toggle {
@@ -287,18 +414,17 @@ button { font: inherit; color: inherit; }
 .overlay .btn { width: 200px; }
 .overlay__title { color: var(--accent); font-size: 46px; font-weight: 900; letter-spacing: 2px; }
 .overlay__line { font-size: 18px; font-weight: 700; }
+.overlay--menu { background: rgba(0, 0, 0, 0.45); }
+.menu { display: flex; flex-direction: column; gap: 12px; width: 260px; padding: 16px; border-radius: 12px; background: #fff; }
+.menu__title { font-size: 15px; font-weight: 700; text-align: center; }
 .overlay__detail { padding: 0 24px; color: var(--sub); font-size: 12px; text-align: center; }
-
-/* ドボン受付中の枠 */
-.window { padding: 6px; border: 3px solid var(--accent); border-radius: 10px; }
-.window-label { margin-top: 3px; color: var(--accent); font-size: 10px; font-weight: 700; }
 
 /* 知らせ(トースト) */
 .toasts {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 40px; /* メッセージ(○○の番など)の上の空きスペースに出す。レイアウトは動かさない */
+  top: 52%; /* 場の中ほどに出す。レイアウトは動かさない */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -337,7 +463,6 @@ button { font: inherit; color: inherit; }
 .row__name { flex: none; width: 76px; }
 .row__hand { flex: 1; display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
 .row__sum { flex: none; color: var(--sub); font-size: 11px; }
-.card--mini { width: 24px; height: 32px; border-width: 1px; font-size: 10px; }
 
 /* ---- ホームの設定(デバッグ) ---- */
 .debug-settings { width: 260px; margin-top: 16px; color: var(--sub); font-size: 11px; }
