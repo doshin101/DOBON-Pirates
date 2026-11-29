@@ -45,7 +45,7 @@ export function OpponentArea({ player, count, aiming, isDealer, isTurn, peeking,
       </div>
       {stashed && (
         <div className="opp__stash">
-          <FaceDownHand count={count} badge label={format(m.game.aimedCards, { name })} />
+          <FaceDownHand count={count} label={format(m.game.aimedCards, { name })} />
         </div>
       )}
     </div>

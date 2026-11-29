@@ -396,7 +396,8 @@ button { font: inherit; color: inherit; }
 .telop-layer { position: absolute; top: 18px; left: 0; right: 0; z-index: 3; display: flex; justify-content: center; pointer-events: none; }
 .telop {
   min-width: 170px;
-  padding: 7px 34px 7px 22px;
+  padding: 7px 30px;
+  text-align: center;
   background: linear-gradient(90deg, rgba(40, 40, 40, 0.1), rgba(60, 60, 60, 0.92) 35%, #3f3f3f);
   clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%);
   color: #fff;
