@@ -231,6 +231,10 @@ button { font: inherit; color: inherit; }
 .opp__hand { position: relative; display: flex; justify-content: center; gap: 3px; min-height: 40px; padding-right: 0; }
 .opp__hand .back { width: 24px; height: 36px; }
 .opp__counter { right: 0; bottom: -4px; }
+/* 4枚以上(相手):3枚を少しずつずらして左から順に重ね、真ん中のカードのすぐ右にカウンター。全体をエリアの中央に */
+.opp__hand--many, .facedown--many { align-items: center; gap: 0; }
+.opp__hand--many .back + .back, .facedown--many .back + .back { margin-left: -12px; }
+.opp__hand--many .counter, .facedown--many .counter { position: relative; right: auto; bottom: auto; margin-left: 3px; }
 /* 張っているとき:手札はエリアのすぐ下に伏せる。エリアの手札の場所は、大きさを変えないために空けておく */
 .opp__hand--away { visibility: hidden; }
 .opp__stash { position: absolute; top: calc(100% - 14px); left: 0; right: 0; z-index: 1; display: flex; justify-content: center; animation: settle-down 0.2s ease-out; }

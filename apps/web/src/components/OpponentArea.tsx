@@ -33,7 +33,7 @@ export function OpponentArea({ player, count, aiming, isDealer, isTurn, peeking,
       </div>
       <div className="opp__badge">{aiming && <span className="badge">{m.game.aimingBadge}</span>}</div>
       <div
-        className={`opp__hand${stashed ? ' opp__hand--away' : ''}`}
+        className={`opp__hand${count > MAX_SPREAD_CARDS ? ' opp__hand--many' : ''}${stashed ? ' opp__hand--away' : ''}`}
         role="img"
         aria-hidden={stashed || undefined}
         aria-label={format(m.game.handCounter, { name }) + ` ${count}`}

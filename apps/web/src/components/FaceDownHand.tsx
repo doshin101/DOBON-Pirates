@@ -17,7 +17,7 @@ export function FaceDownHand({ count, badge, big, label }: Props) {
   const m = getMessages();
   const shown = Math.min(count, MAX_SPREAD_CARDS);
   return (
-    <div className={`facedown${big ? ' facedown--big' : ''}`} role="img" aria-label={`${label ?? m.game.cardBack} ${count}`}>
+    <div className={`facedown${big ? ' facedown--big' : ''}${!big && count > MAX_SPREAD_CARDS ? ' facedown--many' : ''}`} role="img" aria-label={`${label ?? m.game.cardBack} ${count}`}>
       {Array.from({ length: shown }, (_, i) => (
         <span key={i} className="back" />
       ))}
