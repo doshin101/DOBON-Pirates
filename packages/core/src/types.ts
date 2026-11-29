@@ -22,17 +22,17 @@ export const PLAYER_COUNT = 4;
 
 /** ルールで決まっている数(時間のパラメータではない) */
 export const START_HAND_SIZE = 3;
-export const ARM_MAX_TOTAL = 13;
+export const AIM_MAX_TOTAL = 13;
 
 /**
  * ゲームの段階。
- * - startWindow:開始時の受付(初張りができる)
+ * - aimWindow:開始時の受付(初張りができる)
  * - awaitAction:②操作待機(①ターン開始もここに含める)
  * - afterDraw:③操作中(ドローのあと)
  * - accept:④受付中(操作完了の直後。⑤ターン終了の前)
  * - finished:ゲーム終了
  */
-export type Phase = 'startWindow' | 'awaitAction' | 'afterDraw' | 'accept' | 'finished';
+export type Phase = 'aimWindow' | 'awaitAction' | 'afterDraw' | 'accept' | 'finished';
 
 export type GameResult =
   | { readonly type: 'dobon'; readonly winner: PlayerId; readonly loser: PlayerId }
@@ -43,20 +43,20 @@ export interface GameState {
   /** 山札。次にドローされるカードが先頭(index 0) */
   readonly stock: readonly Card[];
   readonly hands: Quad<readonly Card[]>;
-  /** 捨て札(最初の場札とプレイされたカード全部。最後が場札) */
+  /** 捨て札(初期札とプレイされたカード全部。最後が場札) */
   readonly discard: readonly Card[];
   readonly topCard: Card;
-  /** 場札をプレイした人。最初の場札のときは null(= isStartingTopCard) */
+  /** 場札をプレイした人。初期札のときは null(= isInitialCard) */
   readonly topCardPlayedBy: PlayerId | null;
   readonly startingPlayer: PlayerId;
   readonly currentPlayer: PlayerId;
   readonly phase: Phase;
   /** 張りが確定している人(全員に公開される) */
-  readonly armed: Quad<boolean>;
+  readonly aiming: Quad<boolean>;
   /** 仮押し中の人(操作完了の時点で確定か失敗が決まる) */
-  readonly provisionalArm: Quad<boolean>;
+  readonly provisionalAim: Quad<boolean>;
   /** 手番のプレイヤーが、ターン開始時に張っていたか(継続の判定用) */
-  readonly armedAtTurnStart: boolean;
+  readonly aimingAtTurnStart: boolean;
   /** ドボン受付中か */
   readonly dobonWindowOpen: boolean;
   /** 今の受付でドボンを宣言した人(宣言順)。判定までは本人以外に見せない */
@@ -68,33 +68,33 @@ export interface GameState {
 
 /** 操作(状態を変えるもの)。時間に関わるものも、外から渡す操作にしている */
 export type Action =
-  | { readonly type: 'arm'; readonly player: PlayerId }
+  | { readonly type: 'aim'; readonly player: PlayerId }
   | { readonly type: 'play'; readonly player: PlayerId; readonly card: Card }
   | { readonly type: 'draw'; readonly player: PlayerId }
   | { readonly type: 'pass'; readonly player: PlayerId }
   | { readonly type: 'dobon'; readonly player: PlayerId }
   /** 開始時の受付が終わった。親のターンが始まる */
-  | { readonly type: 'endStartWindow' }
+  | { readonly type: 'endAimWindow' }
   /** ④(操作完了の直後)が終わった。ターンが終わり、次の人のターンが始まる */
   | { readonly type: 'endTurn' }
   /** 猶予が終わった。ドボンとチョンボを判定する */
   | { readonly type: 'resolve' };
 
-export type ArmSource = 'first' | 'immediate' | 'provisional';
+export type AimSource = 'first' | 'immediate' | 'provisional';
 
 /** 起きたこと。ログや将来の演出に使う。dobonDeclared は判定まで本人以外に見せないこと */
 export type GameEvent =
   | { readonly type: 'gameStarted'; readonly startingPlayer: PlayerId; readonly topCard: Card }
-  | { readonly type: 'startWindowEnded' }
+  | { readonly type: 'aimWindowEnded' }
   | { readonly type: 'turnStarted'; readonly player: PlayerId }
   | { readonly type: 'played'; readonly player: PlayerId; readonly card: Card }
   | { readonly type: 'drew'; readonly player: PlayerId; readonly card: Card }
   | { readonly type: 'passed'; readonly player: PlayerId }
-  | { readonly type: 'armPressed'; readonly player: PlayerId }
-  | { readonly type: 'armed'; readonly player: PlayerId; readonly source: ArmSource }
-  | { readonly type: 'armFailed'; readonly player: PlayerId; readonly handTotal: number }
-  | { readonly type: 'disarmed'; readonly player: PlayerId; readonly handTotal: number }
-  | { readonly type: 'stillArmed'; readonly player: PlayerId }
+  | { readonly type: 'aimPressed'; readonly player: PlayerId }
+  | { readonly type: 'aimed'; readonly player: PlayerId; readonly source: AimSource }
+  | { readonly type: 'aimFailed'; readonly player: PlayerId; readonly handTotal: number }
+  | { readonly type: 'aimLost'; readonly player: PlayerId; readonly handTotal: number }
+  | { readonly type: 'stillAiming'; readonly player: PlayerId }
   | { readonly type: 'dobonWindowOpened'; readonly card: Card; readonly playedBy: PlayerId }
   | { readonly type: 'dobonWindowClosed' }
   | { readonly type: 'dobonDeclared'; readonly player: PlayerId }
@@ -114,9 +114,9 @@ export type ActionErrorCode =
   | 'alreadyDrew' // ドローは1回だけ
   | 'drawFirst' // パスはドローの後だけ
   | 'totalTooHigh' // 合計が14以上
-  | 'alreadyArmed'
-  | 'notArmed'
-  | 'startingTopCard' // 最初の場札にはドボンできない
+  | 'alreadyAiming'
+  | 'notAiming'
+  | 'initialCard' // 初期札にはドボンできない
   | 'ownCard' // 自分がプレイしたカードにはドボンできない
   | 'alreadyDeclared'
   | 'resolutionPending' // 判定中

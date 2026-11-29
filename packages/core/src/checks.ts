@@ -1,6 +1,6 @@
 import { handTotal, playableCards } from './cards';
 import {
-  ARM_MAX_TOTAL,
+  AIM_MAX_TOTAL,
   type Card,
   type Check,
   type GameState,
@@ -18,7 +18,7 @@ export function isResolutionPending(state: GameState): boolean {
 /** プレイボタンを押せるか(spec 4-3)。カードの中身は見ない */
 export function checkPlay(state: GameState, player: PlayerId): Check {
   if (state.phase === 'finished') return no('gameFinished');
-  if (state.phase === 'startWindow') return no('wrongPhase');
+  if (state.phase === 'aimWindow') return no('wrongPhase');
   if (player !== state.currentPlayer) return no('notYourTurn');
   if (state.phase === 'accept') return no('wrongPhase');
   if (isResolutionPending(state)) return no('resolutionPending');
@@ -31,7 +31,7 @@ export function checkPlay(state: GameState, player: PlayerId): Check {
 /** ドローボタンを押せるか。山札が0枚のときの扱いは applyAction 側(引き分け) */
 export function checkDraw(state: GameState, player: PlayerId): Check {
   if (state.phase === 'finished') return no('gameFinished');
-  if (state.phase === 'startWindow') return no('wrongPhase');
+  if (state.phase === 'aimWindow') return no('wrongPhase');
   if (player !== state.currentPlayer) return no('notYourTurn');
   if (state.phase === 'afterDraw') return no('alreadyDrew');
   if (state.phase === 'accept') return no('wrongPhase');
@@ -47,7 +47,7 @@ export function checkDraw(state: GameState, player: PlayerId): Check {
 /** パスボタンを押せるか。パスはドローの後で、出せるカードがないときだけ */
 export function checkPass(state: GameState, player: PlayerId): Check {
   if (state.phase === 'finished') return no('gameFinished');
-  if (state.phase === 'startWindow') return no('wrongPhase');
+  if (state.phase === 'aimWindow') return no('wrongPhase');
   if (player !== state.currentPlayer) return no('notYourTurn');
   if (state.phase === 'awaitAction') return no('drawFirst');
   if (state.phase === 'accept') return no('wrongPhase');
@@ -55,12 +55,12 @@ export function checkPass(state: GameState, player: PlayerId): Check {
   return OK;
 }
 
-/** 張るボタンを押せるか(spec 5-1)。押した時点の合計が13以下で、開始時の受付か自分のターン */
-export function checkArm(state: GameState, player: PlayerId): Check {
+/** 張りボタンを押せるか(spec 5-1)。押した時点の合計が13以下で、開始時の受付か自分のターン */
+export function checkAim(state: GameState, player: PlayerId): Check {
   if (state.phase === 'finished') return no('gameFinished');
-  if (state.armed[player] || state.provisionalArm[player]) return no('alreadyArmed');
-  if (state.phase !== 'startWindow' && player !== state.currentPlayer) return no('notYourTurn');
-  if (handTotal(state.hands[player]) > ARM_MAX_TOTAL) return no('totalTooHigh');
+  if (state.aiming[player] || state.provisionalAim[player]) return no('alreadyAiming');
+  if (state.phase !== 'aimWindow' && player !== state.currentPlayer) return no('notYourTurn');
+  if (handTotal(state.hands[player]) > AIM_MAX_TOTAL) return no('totalTooHigh');
   return OK;
 }
 
@@ -70,8 +70,8 @@ export function checkArm(state: GameState, player: PlayerId): Check {
  */
 export function checkDobon(state: GameState, player: PlayerId): Check {
   if (state.phase === 'finished') return no('gameFinished');
-  if (!state.armed[player]) return no('notArmed');
-  if (state.topCardPlayedBy === null) return no('startingTopCard');
+  if (!state.aiming[player]) return no('notAiming');
+  if (state.topCardPlayedBy === null) return no('initialCard');
   if (state.topCardPlayedBy === player) return no('ownCard');
   if (state.declarations.includes(player)) return no('alreadyDeclared');
   return OK;
@@ -81,7 +81,7 @@ export interface TurnOptions {
   readonly play: Check;
   readonly draw: Check;
   readonly pass: Check;
-  readonly arm: Check;
+  readonly aim: Check;
   readonly dobon: Check;
   /** いま出せるカード(場札と同じ数字か同じマーク) */
   readonly playableCards: readonly Card[];
@@ -93,7 +93,7 @@ export function getTurnOptions(state: GameState, player: PlayerId): TurnOptions 
     play: checkPlay(state, player),
     draw: checkDraw(state, player),
     pass: checkPass(state, player),
-    arm: checkArm(state, player),
+    aim: checkAim(state, player),
     dobon: checkDobon(state, player),
     playableCards: playableCards(state.hands[player], state.topCard),
   };

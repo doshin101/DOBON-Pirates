@@ -6,11 +6,11 @@ export type Range = readonly [min: number, max: number];
 
 export interface Params {
   /** 開始時の受付の長さ */
-  readonly START_WINDOW_MS: number;
+  readonly AIM_WINDOW_MS: number;
   /** 初張りのあと、最低限残す時間 */
-  readonly FIRST_ARM_GRACE_MS: number;
+  readonly FIRST_AIM_GRACE_MS: number;
   /** CPUが初張りするまで */
-  readonly CPU_FIRST_ARM_DELAY_MS: Range;
+  readonly CPU_FIRST_AIM_DELAY_MS: Range;
   /** ①ターン開始の表示 */
   readonly TURN_START_MS: number;
   /** CPUが操作するまで */
@@ -24,24 +24,24 @@ export interface Params {
   /** 猶予 */
   readonly GRACE_MS: number;
   /** 継続のテロップ */
-  readonly STILL_ARMED_TOAST_MS: number;
+  readonly STILL_AIMING_TOAST_MS: number;
   /** 「ドボン!」の表示 */
   readonly RESULT_FLASH_MS: number;
   /** 「○○が張った!」など、継続以外のトーストの長さ */
-  readonly TOAST_MS: number;
+  readonly REASON_TOAST_MS: number;
 }
 
 export const DEFAULT_PARAMS: Params = {
-  START_WINDOW_MS: 4000,
-  FIRST_ARM_GRACE_MS: 1500,
-  CPU_FIRST_ARM_DELAY_MS: [600, 1500],
+  AIM_WINDOW_MS: 4000,
+  FIRST_AIM_GRACE_MS: 1500,
+  CPU_FIRST_AIM_DELAY_MS: [600, 1500],
   TURN_START_MS: 400,
   CPU_THINK_MS: [700, 1200],
   ACCEPT_MIN_MS: 2500,
   PASS_PAUSE_MS: 600,
   CPU_DOBON_REACTION_MS: [400, 1200],
   GRACE_MS: 1000,
-  STILL_ARMED_TOAST_MS: 1000,
+  STILL_AIMING_TOAST_MS: 1000,
   RESULT_FLASH_MS: 1800,
-  TOAST_MS: 1500,
+  REASON_TOAST_MS: 1500,
 };

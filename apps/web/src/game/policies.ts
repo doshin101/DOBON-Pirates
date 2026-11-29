@@ -9,8 +9,8 @@ import { sortHand } from './sortHand';
  * 同じシードで同じ方針なら、いつも同じ結果になる。シードを探す・結果を確かめるために使う。
  *
  * どちらの方針も、次のとおり操作する:
- *   1. 開始時のカウントダウン中に、「張る」が押せるなら押す
- *   2. 自分の番の最初(②)に、「張る」が押せるなら押す(予約)
+ *   1. 開始時のカウントダウン中に、「張り」が押せるなら押す
+ *   2. 自分の番の最初(②)に、「張り」が押せるなら押す(予約)
  *   3. 出せるカードがあれば、手札の一番左の出せるカードを出す。なければドローし、
  *      ドローのあと出せるなら一番左の出せるカードを出し、出せなければパスする
  * ドボン(↑ドボンのボタンが出たとき)は、方針で違う:
@@ -33,12 +33,12 @@ export function stepHuman(runner: GameRunner, policy: PolicyName): void {
       return;
     }
   }
-  if (stage === 'startWindow') {
-    if (main.kind === 'arm' && main.enabled) runner.humanArm();
+  if (stage === 'aimWindow') {
+    if (main.kind === 'aim' && main.enabled) runner.humanAim();
     return;
   }
   if (stage !== 'action' || state.currentPlayer !== HUMAN) return;
-  if (state.phase === 'awaitAction' && main.kind === 'arm' && main.enabled) runner.humanArm();
+  if (state.phase === 'awaitAction' && main.kind === 'aim' && main.enabled) runner.humanAim();
 
   const options = getTurnOptions(state, HUMAN);
   const index = controls.cardStates.indexOf('selectable');

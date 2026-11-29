@@ -11,13 +11,13 @@ export interface PlayerView {
   /** 全員の手札の枚数 */
   readonly handCounts: Quad<number>;
   /** 誰が張っているか(全員に公開) */
-  readonly armed: Quad<boolean>;
+  readonly aiming: Quad<boolean>;
   /** 自分が仮押し中か */
-  readonly provisionalArm: boolean;
+  readonly provisionalAim: boolean;
   /** 自分が今の受付でドボンを宣言したか */
   readonly declared: boolean;
   readonly topCard: Card;
-  /** 場札をプレイした人。最初の場札なら null */
+  /** 場札をプレイした人。初期札なら null */
   readonly topCardPlayedBy: PlayerId | null;
   readonly startingPlayer: PlayerId;
   readonly currentPlayer: PlayerId;
@@ -36,8 +36,8 @@ export function getPlayerView(state: GameState, player: PlayerId): PlayerView {
       state.hands[2].length,
       state.hands[3].length,
     ],
-    armed: state.armed,
-    provisionalArm: state.provisionalArm[player],
+    aiming: state.aiming,
+    provisionalAim: state.provisionalAim[player],
     declared: state.declarations.includes(player),
     topCard: state.topCard,
     topCardPlayedBy: state.topCardPlayedBy,

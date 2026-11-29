@@ -75,7 +75,7 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
   };
 
   const message =
-    stage === 'startWindow' && snapshot.countdown !== null
+    stage === 'aimWindow' && snapshot.countdown !== null
       ? format(m.game.countdown, { count: snapshot.countdown })
       : finished
         ? ''
@@ -101,9 +101,9 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
             player={player}
             className={className}
             count={state.hands[player].length}
-            armed={state.armed[player]}
+            aiming={state.aiming[player]}
             isDealer={state.startingPlayer === player}
-            isTurn={!finished && stage !== 'startWindow' && state.currentPlayer === player}
+            isTurn={!finished && stage !== 'aimWindow' && state.currentPlayer === player}
           />
         ))}
         <div className="center">
@@ -116,7 +116,7 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
           {state.dobonWindowOpen && <div className="window-label">{m.game.dobonWindow}</div>}
           <div className="center__note">
             {playedBy === null
-              ? m.game.startingTopCard
+              ? m.game.initialCard
               : format(m.game.playedBy, { name: playerName(m, playedBy) })}
           </div>
         </div>
@@ -124,12 +124,12 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
         <Toasts toasts={snapshot.toasts} />
       </section>
 
-      <section className={`me${myTurn && !finished && stage !== 'startWindow' ? ' turnmark' : ''}`}>
+      <section className={`me${myTurn && !finished && stage !== 'aimWindow' ? ' turnmark' : ''}`}>
         <div className="me__head">
           <span>
             {playerName(m, HUMAN)}
             {state.startingPlayer === HUMAN && `(${m.game.dealer})`}
-            {state.armed[HUMAN] && <span className="badge">{m.game.armedBadge}</span>}
+            {state.aiming[HUMAN] && <span className="badge">{m.game.aimingBadge}</span>}
           </span>
           <span className="total">
             {m.game.total} <b>{handTotal(state.hands[HUMAN])}</b>
@@ -140,7 +140,7 @@ export function GameScreen({ seed, settings, onExit, onAgain }: Props) {
           <Control kind="play" state={controls.play} primary={controls.play.enabled} onPress={play} />
           <Control kind="draw" state={controls.draw} onPress={draw} />
           <Control kind="pass" state={controls.pass} onPress={pass} />
-          <MainButton state={controls.main} onArm={() => runner.humanArm()} onDobon={() => runner.humanDobon()} />
+          <MainButton state={controls.main} onAim={() => runner.humanAim()} onDobon={() => runner.humanDobon()} />
         </div>
       </section>
 

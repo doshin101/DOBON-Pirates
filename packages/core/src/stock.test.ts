@@ -23,7 +23,7 @@ describe('T-20 山札が0枚でドローが必要 → 先に判定し、成立�
   it('受付中・猶予中にドボンが成立していれば、そちらが結果になる', () => {
     const state = makeState({
       ...noStock,
-      armed: [false, false, true, false],
+      aiming: [false, false, true, false],
       declarations: [2],
     });
     const { state: done } = run(state, { type: 'draw', player: 1 });
@@ -34,7 +34,7 @@ describe('T-20 山札が0枚でドローが必要 → 先に判定し、成立�
     const state = makeState({
       ...noStock,
       hands: [hand('D3'), hand('D3', 'C2'), hand('C4', 'C2'), hand('C4', 'C5')],
-      armed: [false, false, true, false],
+      aiming: [false, false, true, false],
       declarations: [2],
     });
     const { state: done } = run(state, { type: 'draw', player: 1 });

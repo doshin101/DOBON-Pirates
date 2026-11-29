@@ -40,7 +40,7 @@ describe('T-23 CPUだけで1000ゲーム回しても、エラーや止まりが�
       const { winner, loser } = game.result;
       const total = game.finalState.hands[winner].reduce((sum, card) => sum + card.rank, 0);
       expect(total).toBe(game.finalState.topCard.rank);
-      expect(game.finalState.armed[winner]).toBe(true);
+      expect(game.finalState.aiming[winner]).toBe(true);
       expect(game.finalState.topCardPlayedBy).toBe(loser);
       expect(winner).not.toBe(loser);
     }
