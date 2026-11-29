@@ -11,6 +11,10 @@ interface Props {
   onDobon: () => void;
   /** 非活性のボタンがタップされたとき(押せない理由を出す) */
   onBlocked: (reason: UiReason | null) => void;
+  /** 張った直後。ドボンボタンを、オレンジから非活性へ移している最中(spec 6-2) */
+  fading?: boolean;
+  /** 移るのにかける時間(ミリ秒。進行の速さを反映したもの) */
+  fadeMs?: number;
 }
 
 /**
@@ -18,7 +22,7 @@ interface Props {
  * 押せるときはオレンジ、押せないときはグレー。グレーでもタップはでき、押せない理由を出す。
  * ドボンは、ボタンに触れた指(マウス)を上に約48px動かした時点で発火する。タップだけでは発火しない。
  */
-export function MainButton({ state, onAim, onDobon, onBlocked }: Props) {
+export function MainButton({ state, onAim, onDobon, onBlocked, fading = false, fadeMs = 0 }: Props) {
   const m = getMessages();
   const tracker = useRef(new FlickTracker());
 
@@ -36,9 +40,10 @@ export function MainButton({ state, onAim, onDobon, onBlocked }: Props) {
   }
 
   if (state.kind === 'aimReserved') {
+    // 仮押し:ボタンが沈み込んだ状態(aim-button-pressed.svg)。取り消せず、操作完了まで保つ
     return (
-      <button type="button" className="main main--off" aria-disabled="true">
-        {m.buttons.aimReserved}
+      <button type="button" className="main main--pressed" aria-pressed="true">
+        {m.buttons.aim}
       </button>
     );
   }
@@ -51,7 +56,8 @@ export function MainButton({ state, onAim, onDobon, onBlocked }: Props) {
   return (
     <button
       type="button"
-      className={`main main--dobon${ready ? '' : ' main--off'}`}
+      className={`main main--dobon${ready ? '' : ' main--off'}${fading && !ready ? ' main--fade' : ''}`}
+      style={fading && !ready ? { animationDuration: `${fadeMs}ms` } : undefined}
       aria-disabled={!ready}
       onClick={ready ? undefined : () => onBlocked(state.reason)}
       onPointerDown={(e) => {

@@ -24,7 +24,17 @@ function snapshot(overrides: Partial<GameState>, stage: Stage = 'action'): Snaps
     result: null,
     ...overrides,
   };
-  return { state, view: getPlayerView(state, 0), stage, log: [], toasts: [], countdown: null, aimGauge: null, seed: 1, speed: 1 };
+  return { state, view: getPlayerView(state, 0), stage, log: [],
+    toasts: [],
+    telop: null,
+    humanHandHidden: false,
+    cpuPeeking: [false, false, false, false],
+    dobonFading: false,
+    countdown: null,
+    aimGauge: null,
+    seed: 1,
+    speed: 1,
+  };
 }
 
 describe('カードの状態(spec 4-4)', () => {
