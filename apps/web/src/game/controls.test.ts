@@ -24,7 +24,7 @@ function snapshot(overrides: Partial<GameState>, stage: Stage = 'action'): Snaps
     result: null,
     ...overrides,
   };
-  return { state, view: getPlayerView(state, 0), stage, log: [], toasts: [], countdown: null, seed: 1, speed: 1 };
+  return { state, view: getPlayerView(state, 0), stage, log: [], toasts: [], countdown: null, aimGauge: null, seed: 1, speed: 1 };
 }
 
 describe('カードの状態(spec 4-4)', () => {
@@ -67,7 +67,7 @@ describe('ボタンと、押せない理由(spec 4-3)', () => {
     const snap = snapshot({});
     const hand = snap.state.hands[0];
     const none = getHumanControls(snap, hand, null);
-    expect(none.play).toEqual({ enabled: false, reason: null });
+    expect(none.play).toEqual({ enabled: false, reason: 'selectCard' });
     expect(none.draw).toEqual({ enabled: false, reason: 'hasPlayableCard' });
     expect(none.pass).toEqual({ enabled: false, reason: 'drawFirst' });
     expect(getHumanControls(snap, hand, c('H', 5)).play).toEqual({ enabled: true, reason: null });
@@ -175,21 +175,26 @@ describe('メインボタン(張り / ドボン)の状態(wireframe.html の下�
   it('張り中・ドボン受付中・他の人のカード → 「ドボン」(上フリックで宣言できる)', () => {
     expect(
       main({ hands: small, aiming: [true, false, false, false], dobonWindowOpen: true, topCardPlayedBy: 2 }),
-    ).toEqual({ kind: 'dobon', mode: 'ready' });
+    ).toEqual({ kind: 'dobon', mode: 'ready', reason: null });
   });
 
   it('張り中・受付の時間外 → 「ドボン」グレー', () => {
     expect(
       main({ hands: small, aiming: [true, false, false, false], dobonWindowOpen: false, topCardPlayedBy: 2 }),
-    ).toEqual({ kind: 'dobon', mode: 'closed' });
+    ).toEqual({ kind: 'dobon', mode: 'closed', reason: 'dobonClosed' });
   });
 
-  it('張り中・初期札 / 自分のカード → 「ドボン(対象外)」', () => {
+  it('張り中・初期札 / 自分のカード → グレー。タップしたときの理由が、それぞれ違う(spec 6-2)', () => {
     const aiming = [true, false, false, false] as const;
-    expect(main({ hands: small, aiming, topCardPlayedBy: null })).toEqual({ kind: 'dobon', mode: 'notTarget' });
+    expect(main({ hands: small, aiming, topCardPlayedBy: null })).toEqual({
+      kind: 'dobon',
+      mode: 'notTarget',
+      reason: 'initialCard',
+    });
     expect(main({ hands: small, aiming, dobonWindowOpen: true, topCardPlayedBy: 0 })).toEqual({
       kind: 'dobon',
       mode: 'notTarget',
+      reason: 'ownCard',
     });
   });
 
@@ -199,7 +204,7 @@ describe('メインボタン(張り / ドボン)の状態(wireframe.html の下�
         { hands: small, aiming: [true, false, false, false], dobonWindowOpen: true, topCardPlayedBy: 2, declarations: [0] },
         'grace',
       ),
-    ).toEqual({ kind: 'dobon', mode: 'judging' });
+    ).toEqual({ kind: 'dobon', mode: 'judging', reason: 'resolutionPending' });
   });
 
   it('猶予の間(他の人が宣言したあと)も、まだ宣言していなければ、フリックできる(同じ判定に含まれる)', () => {
@@ -208,7 +213,7 @@ describe('メインボタン(張り / ドボン)の状態(wireframe.html の下�
         { hands: small, aiming: [true, false, false, false], dobonWindowOpen: true, topCardPlayedBy: 2, declarations: [1] },
         'grace',
       ),
-    ).toEqual({ kind: 'dobon', mode: 'ready' });
+    ).toEqual({ kind: 'dobon', mode: 'ready', reason: null });
   });
 
   it('猶予の間は、プレイ・ドロー・パスの理由が「判定中」になる(自分の番のとき)', () => {
@@ -235,6 +240,6 @@ describe('メインボタン(張り / ドボン)の状態(wireframe.html の下�
         },
         'ended',
       ),
-    ).toEqual({ kind: 'dobon', mode: 'closed' });
+    ).toEqual({ kind: 'dobon', mode: 'closed', reason: 'dobonClosed' });
   });
 });

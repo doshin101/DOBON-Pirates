@@ -14,13 +14,13 @@ describe('ログの文字', () => {
     expect(logText(m, me)).toContain('ドボンを宣言');
   });
   it('他の人がドローしたカードは、ログに出さない。自分のドローは出す', () => {
-    expect(logText(m, { type: 'drew', player: 1, card })).toBe('CPU 1(左) がドロー');
-    expect(logText(m, { type: 'drew', player: 0, card })).toBe('あなた が ♠8 をドロー');
+    expect(logText(m, { type: 'drew', player: 1, card })).toBe('ワンダ がドロー');
+    expect(logText(m, { type: 'drew', player: 0, card })).toBe('ケロリ が ♠8 をドロー');
   });
   it('プレイ・張り・解除は、誰が何をしたかが分かる', () => {
-    expect(logText(m, { type: 'played', player: 3, card })).toBe('CPU 3(右) が ♠8 をプレイ');
-    expect(logText(m, { type: 'aimed', player: 2, source: 'first' })).toBe('CPU 2(上) が張った');
-    expect(logText(m, { type: 'aimLost', player: 1, handTotal: 15 })).toBe('CPU 1(左) の張りが外れた');
+    expect(logText(m, { type: 'played', player: 3, card })).toBe('トラキチ が ♠8 をプレイ');
+    expect(logText(m, { type: 'aimed', player: 2, source: 'first' })).toBe('ダパン が張った');
+    expect(logText(m, { type: 'aimLost', player: 1, handTotal: 15 })).toBe('ワンダ の張りが外れた');
   });
   it('終わったあとに、結果の行が出る(宣言した人もここで分かる)', () => {
     const state = {
@@ -28,7 +28,7 @@ describe('ログの文字', () => {
       hands: [[{ suit: 'H', rank: 3 }, { suit: 'D', rank: 5 }], [], [], []],
       result: { type: 'dobon', winner: 0, loser: 3 },
     } as unknown as GameState;
-    expect(endLogText(m, state)).toContain('あなた の勝ち');
+    expect(endLogText(m, state)).toContain('ケロリ の勝ち');
     expect(endLogText(m, state)).toContain('合計 8');
   });
 });
@@ -36,12 +36,12 @@ describe('ログの文字', () => {
 describe('知らせ(トースト)の文字', () => {
   it('自分が張ったら「張りました」、他の人なら「○○が張った!」', () => {
     expect(toastText(m, { id: 1, kind: 'aimed', player: 0 })).toBe('張りました');
-    expect(toastText(m, { id: 1, kind: 'aimed', player: 2 })).toBe('CPU 2(上) が張った!');
+    expect(toastText(m, { id: 1, kind: 'aimed', player: 2 })).toBe('ダパン が張った!');
   });
   it('張れなかったときは合計を出す。解除と継続', () => {
     expect(toastText(m, { id: 1, kind: 'aimFailed', player: 0, total: 17 })).toBe('張れませんでした(合計17)');
-    expect(toastText(m, { id: 1, kind: 'aimLost', player: 3 })).toBe('CPU 3(右) の張りが外れた');
-    expect(toastText(m, { id: 1, kind: 'stillAiming', player: 1 })).toBe('CPU 1(左) 継続');
+    expect(toastText(m, { id: 1, kind: 'aimLost', player: 3 })).toBe('トラキチ の張りが外れた');
+    expect(toastText(m, { id: 1, kind: 'stillAiming', player: 1 })).toBe('ワンダ 継続');
   });
 });
 

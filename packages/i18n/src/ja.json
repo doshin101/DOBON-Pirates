@@ -15,41 +15,41 @@
     }
   },
   "players": {
-    "you": "あなた",
-    "cpu1": "CPU 1(左)",
-    "cpu2": "CPU 2(上)",
-    "cpu3": "CPU 3(右)"
+    "you": "ケロリ",
+    "cpu1": "ワンダ",
+    "cpu2": "ダパン",
+    "cpu3": "トラキチ"
   },
   "game": {
-    "deckCount": "山札 {count}",
-    "menu": "ホームへ戻る",
     "confirmQuit": "対戦をやめて、ホームに戻りますか?",
-    "yourTurn": "あなたの番です",
-    "turnOf": "{name} の番",
-    "initialCardRevealed": "初期札をめくりました",
-    "playedBy": "{name} がプレイ",
     "total": "合計",
     "dealer": "親",
     "aimingBadge": "張り",
     "cardCount": "{count}枚",
-    "countdown": "ゲーム開始まで {count}",
-    "dobonWindow": "ドボン受付中",
     "resultTitle": "結果",
     "debugCpuHands": "CPUの手札(デバッグ)",
     "debugSeed": "シード {seed}",
-    "debugSpeed": "速さ"
+    "debugSpeed": "速さ",
+    "settings": "設定",
+    "settingsTitle": "設定",
+    "settingsClose": "閉じる",
+    "backToHome": "ホームへ戻る",
+    "deckCounter": "山札の残り枚数",
+    "handCounter": "{name}の手札の枚数",
+    "gauge": "張り受付時間の残り",
+    "comment": "コメント欄",
+    "cardBack": "裏向きのカード",
+    "topCard": "場札"
   },
   "buttons": {
     "play": "プレイ",
     "draw": "ドロー",
     "pass": "パス",
     "aim": "張り",
-    "aimHint": "タップ",
     "aimReserved": "張り(予約中)",
     "dobon": "↑ ドボン",
     "dobonHint": "上にフリック",
     "dobonClosed": "ドボン",
-    "dobonNotTarget": "ドボン(対象外)",
     "judging": "判定待ち…"
   },
   "reasons": {
@@ -62,7 +62,11 @@
     "totalTooHigh": "合計が14以上",
     "aimOnlyOwnTurn": "自分のターンのみ",
     "alreadyAiming": "張り済み",
-    "resolutionPending": "判定中"
+    "resolutionPending": "判定中",
+    "selectCard": "カードを選んでください",
+    "initialCard": "初期札にはドボンできません",
+    "ownCard": "自分が出したカードにはドボンできません",
+    "dobonClosed": "ドボン受付の時間外です"
   },
   "log": {
     "title": "ログ",
@@ -134,7 +138,7 @@
     "losers": "{names} の負け"
   },
   "symbols": {
-    "menu": "≡",
+    "settings": "⚙",
     "logClosed": "▲",
     "logOpen": "▼"
   },

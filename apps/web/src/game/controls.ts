@@ -8,10 +8,13 @@ import {
 } from '@dobon/core';
 import { HUMAN, type Snapshot } from './GameRunner';
 
-/** ボタン1つの状態。押せないときは、理由(ActionErrorCode)を持つ */
+/** 押せない理由。core の理由に、画面だけの理由(カードを選んでいない、ドボン受付の時間外)を足したもの */
+export type UiReason = ActionErrorCode | 'selectCard' | 'dobonClosed';
+
+/** ボタン1つの状態。押せないときは、理由を持つ(タップされたときだけ画面に出す。spec 4-3) */
 export interface ButtonState {
   readonly enabled: boolean;
-  readonly reason: ActionErrorCode | null;
+  readonly reason: UiReason | null;
 }
 
 /**
@@ -34,7 +37,12 @@ export type CardState = 'selected' | 'selectable' | 'unplayable' | 'blocked';
 export type MainState =
   | { readonly kind: 'aim'; readonly enabled: boolean; readonly reason: ActionErrorCode | null }
   | { readonly kind: 'aimReserved' }
-  | { readonly kind: 'dobon'; readonly mode: 'ready' | 'closed' | 'notTarget' | 'judging' };
+  | {
+      readonly kind: 'dobon';
+      readonly mode: 'ready' | 'closed' | 'notTarget' | 'judging';
+      /** 押せない理由(ready 以外のとき。タップされたときだけ出す。spec 6-2) */
+      readonly reason: UiReason | null;
+    };
 
 export interface HumanControls {
   readonly canAct: boolean;
@@ -80,7 +88,8 @@ export function getHumanControls(
   const playCheck = options.play;
   // プレイは、出せるカードを1枚選んでいるときだけ押せる(選んでいないときは理由なし)
   const play: ButtonState = gate(playCheck);
-  const playNow: ButtonState = canAct && play.enabled && !holding ? { enabled: false, reason: null } : play;
+  const playNow: ButtonState =
+    canAct && play.enabled && !holding ? { enabled: false, reason: 'selectCard' } : play;
 
   const cardStates = hand.map((card): CardState => {
     if (!canAct || !playCheck.ok || !state.topCard || !isPlayable(card, state.topCard)) return 'unplayable';
@@ -103,10 +112,12 @@ function getMainState(snapshot: Snapshot, aimCheck: Check, dobonCheck: Check, my
   const over = stage === 'flash' || stage === 'ended' || state.phase === 'finished';
 
   if (state.aiming[HUMAN]) {
-    if (state.declarations.includes(HUMAN) && !over) return { kind: 'dobon', mode: 'judging' };
-    if (over) return { kind: 'dobon', mode: 'closed' };
-    if (!dobonCheck.ok) return { kind: 'dobon', mode: 'notTarget' }; // 初期札 / 自分のカード
-    return { kind: 'dobon', mode: state.dobonWindowOpen ? 'ready' : 'closed' };
+    if (state.declarations.includes(HUMAN) && !over) return { kind: 'dobon', mode: 'judging', reason: 'resolutionPending' };
+    if (over) return { kind: 'dobon', mode: 'closed', reason: 'dobonClosed' };
+    if (!dobonCheck.ok) return { kind: 'dobon', mode: 'notTarget', reason: dobonCheck.reason }; // 初期札 / 自分のカード
+    return state.dobonWindowOpen
+      ? { kind: 'dobon', mode: 'ready', reason: null }
+      : { kind: 'dobon', mode: 'closed', reason: 'dobonClosed' };
   }
   if (state.provisionalAim[HUMAN]) return { kind: 'aimReserved' };
 
